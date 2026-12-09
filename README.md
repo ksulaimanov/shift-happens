@@ -25,18 +25,57 @@ docs/      — документация проекта
 
 ## Запуск
 
-### Backend
+### Быстрый запуск (одна команда, backend + frontend)
+
+- macOS и Linux: `./run.sh`
+- Windows: `run.bat` (двойной щелчок или из командной строки)
+
+Скрипт сам создаёт виртуальное окружение, ставит зависимости backend и frontend (нужен интернет при первом запуске), загружает данные, поднимает backend и собирает/раздаёт frontend. После запуска открыть в браузере адрес, который скрипт печатает в консоли — на этом же компьютере обычно `http://localhost:5173`, с телефона в той же Wi-Fi-сети — напечатанный IP вида `http://192.168.0.15:5173`. Остановка: Ctrl+C (на Windows — любая клавиша в окне скрипта).
+
+Логины для входа — см. таблицу «Тестовые пользователи» ниже.
+
+Подробный пошаговый сценарий демонстрации (все роли, все экраны) — **[docs/demo.md](docs/demo.md)**.
+
+### Backend и frontend вручную, по шагам
+
+Этот путь — для тех, кто хочет разобраться в деталях (посмотреть `allocate()` в консоли, прогнать тесты и т.п.), а не просто открыть демо. Нужно несколько терминалов — `uvicorn --reload` ниже остаётся в режиме прослушивания и не отдаёт терминал обратно.
+
+**1. Окружение и зависимости backend**
 
 ```bash
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
+```
 
-python seed.py              # грузит CSV из data/source в SQLite (backend/shift_happens.db), повторный запуск безопасен
+**2. Данные**
+
+```bash
+python seed.py   # грузит CSV из data/source в SQLite (backend/shift_happens.db), повторный запуск безопасен
+```
+
+**3. Backend-сервер**
+
+```bash
 uvicorn app.main:app --reload --port 8000   # поднимает API (/health, /auth/login)
+```
 
+Это оставит терминал в режиме прослушивания (строка `Application startup complete`). **Откройте новый терминал** для всех следующих шагов — пока uvicorn работает в этом окне, команды ниже в нём не выполнятся.
+
+**4. Прогон расселения и тесты (во втором терминале)**
+
+```bash
+cd backend && source .venv/bin/activate
 python run_allocation.py    # прогоняет allocate() по всем волнам, сводка в консоль
 pytest -q                   # все тесты, включая сверку allocate() через БД и через CSV
+```
+
+**5. Frontend (там же или в третьем терминале)**
+
+```bash
+cd frontend
+npm install
+npm run dev   # http://localhost:5173, проксирует /api и /auth на backend :8000
 ```
 
 ### Тестовые пользователи (вход по таб. № + PIN)
