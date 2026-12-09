@@ -1,47 +1,41 @@
-import { useEffect, useState } from 'react'
-import { api, errorText } from '../../api/client'
-import type { Me } from '../../api/types'
-import { Alert, Card } from '../../components'
-
-export const fmtDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+import { useT } from '../../i18n'
+import { Alert, Button, Card, Loading, SectionTitle } from '../../components'
+import { fmtDate } from './format'
+import { useMe } from './useMe'
 
 function Row({ label, value }: { label: string; value: string | null | undefined }) {
-  return <div className="w-row"><dt>{label}</dt><dd>{value || 'Не указано'}</dd></div>
+  const { t } = useT()
+  return <div className="w-row"><dt>{label}</dt><dd>{value || t('worker.notSet')}</dd></div>
 }
 
 export default function Home() {
-  const [me, setMe] = useState<Me | null>(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    api<Me>('/api/me').then(setMe).catch((e) => setError(errorText(e)))
-  }, [])
-
-  if (error) return <Alert>{error}</Alert>
-  if (!me) return <p className="ui-muted">Загрузка…</p>
+  const { t } = useT()
+  const { me, error, reload } = useMe()
+  if (error) return <div className="ui-stack"><Alert>{error}</Alert><Button variant="outline" block onClick={reload}>{t('worker.retry')}</Button></div>
+  if (!me) return <Loading>{t('worker.loading')}</Loading>
   const s = me.stay
   return (
     <div className="ui-stack">
-      <h2 className="ui-page-title">Моя вахта</h2>
+      <SectionTitle>{t('worker.home.title')}</SectionTitle>
       <Card title={me.fio}>
         <dl className="w-dl">
-          <Row label="Должность" value={me.position} />
-          <Row label="Смена" value={me.shift} />
-          <Row label="Лагерь" value={s?.camp ?? me.camp} />
+          <Row label={t('worker.home.position')} value={me.position} />
+          <Row label={t('worker.home.shift')} value={me.shift} />
+          <Row label={t('worker.home.camp')} value={s?.camp ?? me.camp} />
         </dl>
       </Card>
       {s ? (
-        <Card title="Проживание">
+        <Card title={t('worker.home.stay')}>
           <dl className="w-dl">
-            <Row label="Заезд" value={fmtDate(s.check_in)} />
-            <Row label="Выезд" value={fmtDate(s.check_out)} />
-            <Row label="Корпус" value={s.corpus} />
-            <Row label="Комната" value={s.room_number} />
-            <Row label="Койка" value={s.bed_code} />
+            <Row label={t('worker.home.checkIn')} value={fmtDate(s.check_in)} />
+            <Row label={t('worker.home.checkOut')} value={fmtDate(s.check_out)} />
+            <Row label={t('worker.home.corpus')} value={s.corpus} />
+            <Row label={t('worker.home.room')} value={s.room_number} />
+            <Row label={t('worker.home.bed')} value={s.bed_code} />
           </dl>
         </Card>
       ) : (
-        <Alert info>Размещение ещё не назначено. Место в лагере появится здесь после подтверждения комендантом.</Alert>
+        <Alert info>{t('worker.home.noStay')}</Alert>
       )}
     </div>
   )
