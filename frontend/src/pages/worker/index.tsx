@@ -1,9 +1,15 @@
 import { AppShell, useTab } from '../../components'
+import Home from './Home'
+import Sport from './Sport'
+import './worker.css'
 
-// Заглушка: экраны роли делает отдельный исполнитель в этой папке.
-const NAV = [{ key: 'home', label: 'Вахтовик' }]
+const NAV = [{ key: 'home', label: 'Моя вахта' }, { key: 'sport', label: 'Спорт' }]
 
 export default function Worker() {
   const [tab, setTab] = useTab(NAV)
-  return <AppShell nav={NAV} active={tab} onChange={setTab}><h2 className="ui-page-title">Вахтовик</h2></AppShell>
+  return (
+    <AppShell nav={NAV} active={tab} onChange={setTab} mobile>
+      {tab === 'sport' ? <Sport /> : <Home />}
+    </AppShell>
+  )
 }

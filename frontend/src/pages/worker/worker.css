@@ -1,0 +1,13 @@
+/* Экраны вахтовика (телефон, 375px). Только токены дизайн-системы. */
+.w-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--corp-gray-100); }
+.w-row:last-child { border-bottom: 0; }
+.w-row dt { color: var(--fg-secondary); font-size: var(--fs-body-sm); }
+.w-row dd { margin: 0; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.w-dl { margin: 0; }
+.w-day { font-size: var(--fs-h4); font-weight: 500; margin: var(--sp-4) 0 0; text-transform: capitalize; }
+.w-day small { display: block; color: var(--fg-secondary); font-size: var(--fs-body-sm); font-weight: 400; text-transform: none; }
+.w-item { display: flex; flex-direction: column; gap: var(--sp-3); }
+.w-item__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); }
+.w-item__time { font-family: var(--font-number); font-size: var(--fs-h4); font-weight: 500; }
+.w-item__name { font-weight: 500; overflow-wrap: anywhere; }
+.w-item__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
