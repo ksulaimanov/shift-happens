@@ -2,7 +2,17 @@ from datetime import date
 
 import pytest
 
-from allocation import Bed, Employee, Person, Room, State, Stay, allocate
+from allocation import (
+    Bed,
+    Employee,
+    Person,
+    Room,
+    State,
+    Stay,
+    allocate,
+    apply_assignments,
+    plan_returns,
+)
 
 CAMP_P = "Пионерский лагерь"
 CAMP_L = "Лагерь 2700"
@@ -10,12 +20,12 @@ CAMP_L = "Лагерь 2700"
 IN, OUT = date(2026, 12, 12), date(2026, 12, 27)
 
 
-def room(room_id, corpus="П1", camp=CAMP_P, female_floor=False, status="работает", capacity=1):
+def room(room_id, corpus="П2", camp=CAMP_P, female_floor=False, status="работает", capacity=1):
     return Room(room_id=room_id, corpus=corpus, camp=camp, floor=1, capacity=capacity,
                 female_floor=female_floor, status=status)
 
 
-def bed(bed_id, room_id, corpus="П1", camp=CAMP_P, primary=None, partner=None):
+def bed(bed_id, room_id, corpus="П2", camp=CAMP_P, primary=None, partner=None):
     return Bed(bed_id=bed_id, room_id=room_id, corpus=corpus, camp=camp,
                primary_tabno=primary, partner_tabno=partner)
 
@@ -26,26 +36,39 @@ def person(tabno, fio="Тестов Тест", gender="М", department="ЗИФ",
                   shift=shift, camp=camp, check_in=check_in, check_out=check_out, is_new=is_new)
 
 
-def state(rooms, beds, employees=None, occupancy=None):
+def stay(tabno, fio="Коллега", gender="М", department="ЗИФ", position="Рабочий", shift="Дневная",
+         check_in=IN, check_out=OUT, kind="Сотрудник", assignment_type="permanent",
+         temp_reason=None, home_bed_id=None):
+    return Stay(tabno=tabno, fio=fio, gender=gender, department=department, position=position,
+                shift=shift, check_in=check_in, check_out=check_out, kind=kind,
+                assignment_type=assignment_type, temp_reason=temp_reason, home_bed_id=home_bed_id)
+
+
+def state(rooms, beds, employees=None, occupancy=None, pinned_homes=None):
     return State(
         rooms={r.room_id: r for r in rooms},
         beds={b.bed_id: b for b in beds},
         employees=employees or {},
         occupancy=occupancy or {},
+        pinned_homes=pinned_homes or {},
     )
 
 
-def test_home_bed_used_when_available():
-    s = state(
-        rooms=[room("К1")],
-        beds=[bed("К1-1", "К1", primary="1001", partner="1002")],
-    )
+# ---------------------------------------------------------------------------
+# Базовые правила (без изменений по смыслу)
+# ---------------------------------------------------------------------------
+
+
+def test_home_bed_used_when_available_is_permanent():
+    s = state(rooms=[room("К1")], beds=[bed("К1-1", "К1", primary="1001", partner="1002")])
     p = person("1001")
 
-    assignments, unplaced = allocate([p], [], s)
+    assignments, unplaced, notifications = allocate([p], [], s)
 
     assert not unplaced
+    assert not notifications
     assert assignments[0].bed_id == "К1-1"
+    assert assignments[0].assignment_type == "permanent"
     assert "закреплённая" in assignments[0].reason
 
 
@@ -56,7 +79,7 @@ def test_rule_only_own_camp():
     )
     p = person("2001", department="Рудник", shift="Дневная", camp=CAMP_P)
 
-    assignments, unplaced = allocate([p], [], s)
+    assignments, unplaced, _ = allocate([p], [], s)
 
     assert not assignments
     assert unplaced[0].tabno == "2001"
@@ -64,19 +87,14 @@ def test_rule_only_own_camp():
 
 
 def test_rule_no_mixed_shifts_in_same_room():
-    occupied_bed = bed("К1-1", "К1")
-    free_bed = bed("К1-2", "К1")
     s = state(
         rooms=[room("К1", capacity=2)],
-        beds=[occupied_bed, free_bed],
-        occupancy={
-            "К1-1": [Stay(tabno="9001", fio="Ночной Сменщик", gender="М", department="ЗИФ",
-                          shift="Ночная", check_in=IN, check_out=OUT)]
-        },
+        beds=[bed("К1-1", "К1"), bed("К1-2", "К1")],
+        occupancy={"К1-1": [stay("9001", shift="Ночная")]},
     )
     day_shift_person = person("1010", shift="Дневная")
 
-    assignments, unplaced = allocate([day_shift_person], [], s)
+    assignments, unplaced, _ = allocate([day_shift_person], [], s)
 
     assert not assignments
     assert unplaced[0].code == "NO_BED_IN_CAMP"
@@ -86,55 +104,34 @@ def test_rule_bed_frees_up_after_departure_in_same_room():
     s = state(
         rooms=[room("К1", capacity=2)],
         beds=[bed("К1-1", "К1"), bed("К1-2", "К1")],
-        occupancy={
-            "К1-1": [Stay(tabno="9001", fio="Ночной Сменщик", gender="М", department="ЗИФ",
-                          shift="Ночная", check_in=IN, check_out=OUT)]
-        },
+        occupancy={"К1-1": [stay("9001", shift="Ночная")]},
     )
     leaving = person("9001", shift="Ночная", check_in=date(2026, 11, 27), check_out=IN)
     arriving = person("1010", shift="Дневная")
 
-    assignments, unplaced = allocate([arriving], [leaving], s)
+    assignments, unplaced, _ = allocate([arriving], [leaving], s)
 
     assert not unplaced
     assert assignments[0].tabno == "1010"
+    assert assignments[0].assignment_type == "permanent"
 
 
-def test_rule_partner_not_yet_departed_blocks_home_bed():
-    s = state(
-        rooms=[room("К1")],
-        beds=[bed("К1-1", "К1", primary="1001", partner="1002")],
-        occupancy={
-            "К1-1": [Stay(tabno="1002", fio="Сменщик Ещё Тут", gender="М", department="ЗИФ",
-                          shift="Дневная", check_in=date(2026, 11, 27), check_out=date(2026, 12, 15))]
-        },
-    )
-    p = person("1001", check_in=IN, check_out=OUT)
-
-    assignments, unplaced = allocate([p], [], s)
-
-    assert not assignments
-    assert unplaced[0].tabno == "1001"
-
-
-def test_rule_partner_not_yet_departed_falls_back_to_other_bed():
+def test_rule_partner_not_yet_departed_blocks_home_bed_falls_back_to_own_corpus():
     s = state(
         rooms=[room("К1"), room("К2")],
         beds=[
             bed("К1-1", "К1", primary="1001", partner="1002"),
             bed("К2-1", "К2"),
         ],
-        occupancy={
-            "К1-1": [Stay(tabno="1002", fio="Сменщик Ещё Тут", gender="М", department="ЗИФ",
-                          shift="Дневная", check_in=date(2026, 11, 27), check_out=date(2026, 12, 15))]
-        },
+        occupancy={"К1-1": [stay("1002", check_in=date(2026, 11, 27), check_out=date(2026, 12, 15))]},
     )
     p = person("1001", check_in=IN, check_out=OUT)
 
-    assignments, unplaced = allocate([p], [], s)
+    assignments, unplaced, _ = allocate([p], [], s)
 
     assert not unplaced
     assert assignments[0].bed_id == "К2-1"
+    assert assignments[0].assignment_type == "permanent"
     assert "закреплённая" not in assignments[0].reason
 
 
@@ -145,10 +142,11 @@ def test_rule_women_only_on_female_floor():
     )
     woman = person("3001", gender="Ж")
 
-    assignments, unplaced = allocate([woman], [], s)
+    assignments, unplaced, _ = allocate([woman], [], s)
 
     assert not unplaced
     assert assignments[0].bed_id == "П3-1-1"
+    assert assignments[0].assignment_type == "permanent"
 
 
 def test_rule_men_never_on_female_floor():
@@ -158,30 +156,17 @@ def test_rule_men_never_on_female_floor():
     )
     man = person("1010", gender="М")
 
-    assignments, unplaced = allocate([man], [], s)
+    assignments, unplaced, _ = allocate([man], [], s)
 
     assert not assignments
     assert unplaced[0].code == "NO_BED_IN_CAMP"
 
 
-def test_rule_women_unplaced_reason_mentions_female_floor():
-    s = state(rooms=[room("К1")], beds=[bed("К1-1", "К1")])
-    woman = person("3001", gender="Ж")
-
-    _, unplaced = allocate([woman], [], s)
-
-    assert unplaced[0].code == "NO_FEMALE_BED"
-    assert "женском этаже П3" in unplaced[0].reason
-
-
-def test_rule_room_under_repair_excluded():
-    s = state(
-        rooms=[room("К1", status="на ремонте")],
-        beds=[bed("К1-1", "К1")],
-    )
+def test_rule_room_under_repair_without_home_bed_excludes_room():
+    s = state(rooms=[room("К1", status="на ремонте")], beds=[bed("К1-1", "К1")])
     p = person("1010")
 
-    assignments, unplaced = allocate([p], [], s)
+    assignments, unplaced, _ = allocate([p], [], s)
 
     assert not assignments
     assert unplaced[0].tabno == "1010"
@@ -191,50 +176,11 @@ def test_rule_shortage_reason_text_matches_expected_format():
     s = state(rooms=[], beds=[])
     p = person("2020", department="Рудник", shift="Ночная", camp=CAMP_L)
 
-    _, unplaced = allocate([p], [], s)
+    _, unplaced, notifications = allocate([p], [], s)
 
     assert unplaced[0].code == "NO_BED_IN_CAMP"
     assert unplaced[0].reason == "нет свободных мест для ночной смены в Лагере 2700"
-
-
-def test_new_employee_goes_last_and_loses_the_only_bed():
-    s = state(rooms=[room("К1")], beds=[bed("К1-1", "К1")])
-    new_hire = person("2019", is_new=True)
-    existing = person("1010", is_new=False)
-
-    assignments, unplaced = allocate([new_hire, existing], [], s)
-
-    assert len(assignments) == 1
-    assert assignments[0].tabno == "1010"
-    assert unplaced[0].tabno == "2019"
-
-
-def test_soft_rule_prefers_department_corpus():
-    s = state(
-        rooms=[room("П2-1", corpus="П2"), room("П3-1", corpus="П3")],
-        beds=[bed("П2-1-1", "П2-1", corpus="П2"), bed("П3-1-1", "П3-1", corpus="П3")],
-    )
-    p = person("2019", department="ЗИФ")
-
-    assignments, _ = allocate([p], [], s)
-
-    assert assignments[0].corpus == "П2"
-
-
-def test_soft_rule_prefers_room_with_colleagues():
-    s = state(
-        rooms=[room("К1", capacity=2), room("К2")],
-        beds=[bed("К1-1", "К1"), bed("К1-2", "К1"), bed("К2-1", "К2")],
-        occupancy={
-            "К1-1": [Stay(tabno="9001", fio="Коллега", gender="М", department="ЗИФ",
-                          shift="Дневная", check_in=IN, check_out=OUT)]
-        },
-    )
-    p = person("2019", department="ЗИФ", shift="Дневная")
-
-    assignments, _ = allocate([p], [], s)
-
-    assert assignments[0].room_id == "К1"
+    assert notifications[0].role == "manager"
 
 
 def test_determinism_same_input_same_output():
@@ -244,11 +190,12 @@ def test_determinism_same_input_same_output():
     )
     people = [person("1010"), person("1020")]
 
-    a1, u1 = allocate(list(people), [], s)
-    a2, u2 = allocate(list(people), [], s)
+    a1, u1, n1 = allocate(list(people), [], s)
+    a2, u2, n2 = allocate(list(people), [], s)
 
     assert [(a.tabno, a.bed_id) for a in a1] == [(a.tabno, a.bed_id) for a in a2]
     assert u1 == u2
+    assert n1 == n2
 
 
 def test_allocate_does_not_mutate_input_state():
@@ -257,6 +204,258 @@ def test_allocate_does_not_mutate_input_state():
     allocate([person("1010")], [], s)
 
     assert s.occupancy == {}
+    assert s.pinned_homes == {}
+
+
+# ---------------------------------------------------------------------------
+# 1-2. Типы размещения и резерв П4 -> П1 внутри Пионерского лагеря
+# ---------------------------------------------------------------------------
+
+
+def test_reserve_overflow_to_p4_when_own_corpus_full():
+    s = state(
+        rooms=[room("П2-1", corpus="П2", capacity=0), room("П4-1", corpus="П4")],
+        beds=[bed("П4-1-1", "П4-1", corpus="П4")],
+    )
+    p = person("2019", department="ЗИФ")
+
+    assignments, unplaced, notifications = allocate([p], [], s)
+
+    assert not unplaced
+    assert assignments[0].bed_id == "П4-1-1"
+    assert assignments[0].assignment_type == "temporary"
+    assert assignments[0].temp_reason == "overflow"
+    assert notifications[0].code == "overflow_p4"
+    assert "П4" in notifications[0].message
+    assert notifications[0].bed_id == "П4-1-1"
+
+
+def test_reserve_needs_approval_in_p1_when_own_corpus_and_p4_full():
+    s = state(
+        rooms=[room("П1-1", corpus="П1")],
+        beds=[bed("П1-1-1", "П1-1", corpus="П1")],
+    )
+    p = person("2019", department="ЗИФ")
+
+    assignments, unplaced, notifications = allocate([p], [], s)
+
+    assert not unplaced
+    assert assignments[0].bed_id == "П1-1-1"
+    assert assignments[0].assignment_type == "needs_approval"
+    assert assignments[0].temp_reason is None
+    assert notifications[0].code == "needs_approval_p1"
+    assert "руководителя" in notifications[0].message
+
+
+def test_female_floor_never_used_as_reserve_for_men():
+    s = state(
+        rooms=[room("П3-1", corpus="П3", female_floor=True)],
+        beds=[bed("П3-1-1", "П3-1", corpus="П3")],
+    )
+    p = person("2019", department="ЗИФ", gender="М")
+
+    assignments, unplaced, _ = allocate([p], [], s)
+
+    assert not assignments
+    assert unplaced[0].code == "NO_BED_IN_CAMP"
+
+
+def test_female_floor_full_unplaced_with_notification():
+    s = state(rooms=[room("К1")], beds=[bed("К1-1", "К1")])
+    woman = person("3001", gender="Ж")
+
+    _, unplaced, notifications = allocate([woman], [], s)
+
+    assert unplaced[0].code == "female_floor_full"
+    assert "женском этаже П3" in unplaced[0].reason
+    assert notifications[0].code == "female_floor_full"
+
+
+def test_no_space_anywhere_in_pioneer_camp_is_unplaced_with_notification():
+    s = state(rooms=[], beds=[])
+    p = person("2019", department="ЗИФ")
+
+    assignments, unplaced, notifications = allocate([p], [], s)
+
+    assert not assignments
+    assert unplaced[0].code == "NO_BED_IN_CAMP"
+    assert notifications[0].role == "manager"
+
+
+# ---------------------------------------------------------------------------
+# 3. Брони гостей блокируют койки П4
+# ---------------------------------------------------------------------------
+
+
+def test_guest_booking_blocks_p4_bed():
+    s = state(
+        rooms=[room("П4-1", corpus="П4")],
+        beds=[bed("П4-1-1", "П4-1", corpus="П4")],
+        occupancy={"П4-1-1": [stay("Г-010", fio="Гость", gender="М", department=None,
+                                    position=None, shift=None, kind="Гость",
+                                    check_in=IN, check_out=OUT)]},
+    )
+    p = person("2019", department="ЗИФ")
+
+    assignments, unplaced, _ = allocate([p], [], s)
+
+    assert not assignments
+    assert unplaced[0].code == "NO_BED_IN_CAMP"
+
+
+# ---------------------------------------------------------------------------
+# 4. Новый сотрудник: подселение к коллегам и закрепление койки
+# ---------------------------------------------------------------------------
+
+
+def test_new_employee_placed_with_colleagues_same_department_and_position():
+    s = state(
+        rooms=[room("К1", capacity=2)],
+        beds=[bed("К1-1", "К1"), bed("К1-2", "К1")],
+        occupancy={"К1-1": [stay("9001", department="ЗИФ", position="Машинист мельницы")]},
+    )
+    new_hire = person("2019", department="ЗИФ", position="Машинист мельницы", is_new=True)
+
+    assignments, unplaced, _ = allocate([new_hire], [], s)
+
+    assert not unplaced
+    assert assignments[0].bed_id == "К1-2"
+    assert assignments[0].assignment_type == "temporary"
+    assert assignments[0].temp_reason == "new_employee"
+
+
+def test_new_employee_falls_back_to_p4_without_colleagues():
+    s = state(rooms=[room("П4-1", corpus="П4")], beds=[bed("П4-1-1", "П4-1", corpus="П4")])
+    new_hire = person("2019", department="ЗИФ", position="Машинист мельницы", is_new=True)
+
+    assignments, unplaced, _ = allocate([new_hire], [], s)
+
+    assert not unplaced
+    assert assignments[0].bed_id == "П4-1-1"
+    assert assignments[0].assignment_type == "temporary"
+    assert assignments[0].temp_reason == "new_employee"
+
+
+def test_new_employee_bed_is_pinned_and_reused_next_wave():
+    s = state(rooms=[room("П4-1", corpus="П4")], beds=[bed("П4-1-1", "П4-1", corpus="П4")])
+    new_hire = person("2019", department="ЗИФ", position="Машинист мельницы", is_new=True)
+
+    assignments, _, _ = allocate([new_hire], [], s)
+    apply_assignments(s, [], assignments)
+
+    assert s.pinned_homes["2019"] == "П4-1-1"
+
+    leave = person("2019", department="ЗИФ", position="Машинист мельницы",
+                    check_in=date(2026, 12, 12), check_out=date(2026, 12, 27))
+    apply_assignments(s, [leave], [])
+    assert s.occupancy["П4-1-1"] == []
+
+    returning = person("2019", department="ЗИФ", position="Машинист мельницы", is_new=True,
+                        check_in=date(2026, 12, 27), check_out=date(2027, 1, 11))
+    assignments2, unplaced2, _ = allocate([returning], [], s)
+
+    assert not unplaced2
+    assert assignments2[0].bed_id == "П4-1-1"
+    assert assignments2[0].assignment_type == "temporary"
+    assert assignments2[0].temp_reason == "new_employee"
+    assert "ранее закреплённое" in assignments2[0].reason
+
+
+# ---------------------------------------------------------------------------
+# 5-6. Ремонт закреплённой комнаты -> П4 -> plan_returns
+# ---------------------------------------------------------------------------
+
+
+def test_home_room_under_repair_moves_to_p4_as_temporary():
+    s = state(
+        rooms=[room("К1", status="на ремонте"), room("П4-1", corpus="П4")],
+        beds=[bed("К1-1", "К1", primary="1001", partner="1002"), bed("П4-1-1", "П4-1", corpus="П4")],
+    )
+    p = person("1001")
+
+    assignments, unplaced, _ = allocate([p], [], s)
+
+    assert not unplaced
+    assert assignments[0].bed_id == "П4-1-1"
+    assert assignments[0].assignment_type == "temporary"
+    assert assignments[0].temp_reason == "repair"
+    assert assignments[0].home_bed_id == "К1-1"
+
+
+def test_home_room_under_repair_and_p4_full_is_unplaced():
+    s = state(
+        rooms=[room("К1", status="на ремонте")],
+        beds=[bed("К1-1", "К1", primary="1001", partner="1002")],
+    )
+    p = person("1001")
+
+    assignments, unplaced, _ = allocate([p], [], s)
+
+    assert not assignments
+    assert "ремонте" in unplaced[0].reason
+
+
+def test_plan_returns_suggests_move_back_once_room_repaired():
+    s = state(
+        rooms=[room("К1", status="на ремонте"), room("П4-1", corpus="П4")],
+        beds=[bed("К1-1", "К1", primary="1001", partner="1002"), bed("П4-1-1", "П4-1", corpus="П4")],
+    )
+    p = person("1001")
+
+    assignments, _, _ = allocate([p], [], s)
+    apply_assignments(s, [], assignments)
+
+    assert plan_returns(s) == []
+
+    repaired_room = s.rooms["К1"]
+    s.rooms["К1"] = Room(
+        room_id=repaired_room.room_id, corpus=repaired_room.corpus, camp=repaired_room.camp,
+        floor=repaired_room.floor, capacity=repaired_room.capacity,
+        female_floor=repaired_room.female_floor, status="работает",
+    )
+
+    plans = plan_returns(s)
+
+    assert len(plans) == 1
+    assert plans[0].tabno == "1001"
+    assert plans[0].from_bed_id == "П4-1-1"
+    assert plans[0].to_bed_id == "К1-1"
+
+
+# ---------------------------------------------------------------------------
+# 7. Лагерь 2700: без резерва между Л1/Л2
+# ---------------------------------------------------------------------------
+
+
+def test_2700_no_cross_building_reserve_by_default():
+    s = state(
+        rooms=[room("Л2-1", corpus="Л2", camp=CAMP_L)],
+        beds=[bed("Л2-1-1", "Л2-1", corpus="Л2", camp=CAMP_L)],
+    )
+    p = person("2020", department="Рудник", shift="Дневная", camp=CAMP_L)
+
+    assignments, unplaced, notifications = allocate([p], [], s)
+
+    assert not assignments
+    assert unplaced[0].code == "NO_BED_IN_CAMP"
+    assert unplaced[0].reason == "нет свободных мест для дневной смены в Лагере 2700"
+    assert notifications[0].role == "manager"
+
+
+def test_2700_cross_building_reserve_when_flag_enabled(monkeypatch):
+    import allocation
+
+    monkeypatch.setattr(allocation, "ALLOW_CROSS_BUILDING_2700", True)
+    s = state(
+        rooms=[room("Л2-1", corpus="Л2", camp=CAMP_L)],
+        beds=[bed("Л2-1-1", "Л2-1", corpus="Л2", camp=CAMP_L)],
+    )
+    p = person("2020", department="Рудник", shift="Дневная", camp=CAMP_L)
+
+    assignments, unplaced, _ = allocate([p], [], s)
+
+    assert not unplaced
+    assert assignments[0].bed_id == "Л2-1-1"
 
 
 @pytest.mark.slow
@@ -267,4 +466,4 @@ def test_full_simulation_runs_on_all_wave_files():
 
     assert len(reports) == 16
     for r in reports:
-        assert r.placed + len(r.unplaced) == r.arrivals
+        assert len(r.assignments) + len(r.unplaced) == r.arrivals

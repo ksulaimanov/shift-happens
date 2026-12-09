@@ -12,7 +12,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from allocation import Unplaced, allocate, apply_assignments, build_initial_state, load_wave_excel
+from allocation import (
+    Assignment,
+    Notification,
+    Unplaced,
+    allocate,
+    apply_assignments,
+    build_initial_state,
+    load_wave_excel,
+    plan_returns,
+)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "source"
 WAVE_DIR = DATA_DIR / "Списки_на_вахту_Excel"
@@ -23,8 +32,10 @@ class WaveReport:
     wave_file: str
     arrivals: int
     departures: int
-    placed: int
+    assignments: list[Assignment]
     unplaced: list[Unplaced]
+    notifications: list[Notification]
+    returns_available: int
 
 
 def simulate_all_waves(data_dir: Path = DATA_DIR, wave_dir: Path = WAVE_DIR) -> list[WaveReport]:
@@ -32,44 +43,76 @@ def simulate_all_waves(data_dir: Path = DATA_DIR, wave_dir: Path = WAVE_DIR) -> 
     reports = []
     for path in sorted(wave_dir.glob("Вахта_*.xlsx")):
         arrivals, departures = load_wave_excel(path, state.employees)
-        assignments, unplaced = allocate(arrivals, departures, state)
+        assignments, unplaced, notifications = allocate(arrivals, departures, state)
         apply_assignments(state, departures, assignments)
+        returns_available = len(plan_returns(state))
         reports.append(
             WaveReport(
                 wave_file=path.name,
                 arrivals=len(arrivals),
                 departures=len(departures),
-                placed=len(assignments),
+                assignments=assignments,
                 unplaced=unplaced,
+                notifications=notifications,
+                returns_available=returns_available,
             )
         )
     return reports
 
 
 def print_summary(reports: list[WaveReport]) -> None:
+    type_totals: Counter[str] = Counter()
+    temp_reason_totals: Counter[str] = Counter()
+    unplaced_reason_totals: Counter[str] = Counter()
+    notification_totals: Counter[str] = Counter()
     total_arrivals = 0
-    total_placed = 0
-    reason_counter: Counter[str] = Counter()
 
-    print(f"{'Волна':<24} {'Заезд':>6} {'Выезд':>6} {'Заселено':>9} {'Не хватило':>10}")
+    print(f"{'Волна':<24} {'Заезд':>6} {'Выезд':>6} {'Постоянно':>9} {'Временно':>9} "
+          f"{'На утв.':>8} {'Не хватило':>10}")
     for r in reports:
         total_arrivals += r.arrivals
-        total_placed += r.placed
+        wave_types = Counter(a.assignment_type for a in r.assignments)
+        type_totals.update(wave_types)
+        for a in r.assignments:
+            if a.assignment_type == "temporary":
+                temp_reason_totals[a.temp_reason] += 1
         for u in r.unplaced:
-            reason_counter[u.reason] += 1
-        print(f"{r.wave_file:<24} {r.arrivals:>6} {r.departures:>6} {r.placed:>9} {len(r.unplaced):>10}")
+            unplaced_reason_totals[u.reason] += 1
+        for n in r.notifications:
+            notification_totals[n.code] += 1
+        print(
+            f"{r.wave_file:<24} {r.arrivals:>6} {r.departures:>6} "
+            f"{wave_types.get('permanent', 0):>9} {wave_types.get('temporary', 0):>9} "
+            f"{wave_types.get('needs_approval', 0):>8} {len(r.unplaced):>10}"
+        )
 
+    total_placed = sum(type_totals.values())
     total_unplaced = total_arrivals - total_placed
+
     print()
     print(f"Файлов обработано: {len(reports)}")
     print(f"Итого заездов: {total_arrivals}")
-    print(f"Итого заселено: {total_placed}")
-    print(f"Итого не хватило места: {total_unplaced}")
-    if reason_counter:
+    print(f"  permanent (постоянно):      {type_totals.get('permanent', 0)}")
+    print(f"  temporary (временно):       {type_totals.get('temporary', 0)}")
+    for reason, count in temp_reason_totals.most_common():
+        print(f"      {reason:<15} {count}")
+    print(f"  needs_approval (на утверждение руководителя): {type_totals.get('needs_approval', 0)}")
+    print(f"  unplaced (не хватило места): {total_unplaced}")
+    if unplaced_reason_totals:
         print()
         print("Причины нехватки мест:")
-        for reason, count in reason_counter.most_common():
+        for reason, count in unplaced_reason_totals.most_common():
             print(f"  {count:>4}  {reason}")
+
+    if notification_totals:
+        print()
+        print("Уведомления руководителю:")
+        for code, count in notification_totals.most_common():
+            print(f"  {count:>4}  {code}")
+
+    returns = reports[-1].returns_available if reports else 0
+    print()
+    print(f"Доступных переездов из П4 назад (plan_returns на конец симуляции): {returns}")
 
 
 def main() -> None:
