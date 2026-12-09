@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.db import Base, get_db, make_engine
 from app.errors import ApiError
-from app.routers import admin, allocation, approvals, auth, checks, notifications, occupancy, requests, rooms
+from app.routers import admin, allocation, approvals, auth, checks, foreman, notifications, occupancy, requests, rooms
 from seed import DATA_DIR, seed_database
 
 
@@ -37,7 +37,7 @@ def api(db):
     def handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content=exc.detail)
 
-    for module in (auth, allocation, approvals, occupancy, requests, notifications, checks, rooms):
+    for module in (auth, allocation, approvals, occupancy, requests, notifications, checks, rooms, foreman):
         app.include_router(module.router)
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app) as test_client:
@@ -50,8 +50,12 @@ def login(api: TestClient, tabno: str, pin: str) -> dict:
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
-# логины демо: комендант Пионерского, комендант Лагеря 2700, руководитель, вахтовик 1002
-LOGINS = {"c1": ("9001", "2345"), "c2": ("9005", "2346"), "mgr": ("9004", "5678"), "w1002": ("1002", "1235"), "w1233": ("1233", "1236")}
+# логины демо: комендант Пионерского, комендант Лагеря 2700, руководитель, вахтовик 1002,
+# мастер смены ЗИФ/Дневная (9002, Пионерский лагерь)
+LOGINS = {
+    "c1": ("9001", "2345"), "c2": ("9005", "2346"), "mgr": ("9004", "5678"),
+    "w1002": ("1002", "1235"), "w1233": ("1233", "1236"), "f1": ("9002", "3456"),
+}
 
 
 @pytest.fixture()
