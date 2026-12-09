@@ -132,6 +132,7 @@ def _serialize(db: Session, r: RequestTicket) -> dict:
         "status": r.status,
         "assignee": r.assignee,
         "commandant_comment": r.commandant_comment,
+        "filed_by_tabno": r.filed_by_tabno,
         "created_at": r.created_at,
         "updated_at": r.updated_at,
         "history": history,
