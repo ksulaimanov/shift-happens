@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorText } from '../../api/client'
 import type { AllocationRun, UploadResult } from '../../api/types'
-import { Alert, Badge, Button, Card, Input, StatCard, Table } from '../../components'
+import { Alert, Badge, Button, Card, StatCard, Table } from '../../components'
 import type { Column } from '../../components'
+import { FilePicker } from './FilePicker'
 import { typeText } from './labels'
 
 type Stay = AllocationRun['stays'][number]
@@ -29,7 +30,12 @@ export default function UploadTab() {
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<{ upload: UploadResult; run: AllocationRun } | null>(null)
+  const [result, setResult] = useState<{ upload: UploadResult | null; run: AllocationRun } | null>(null)
+
+  // Последняя загрузка (в том числе сделанная коллегой из другого лагеря): результат виден без повторной загрузки файла
+  useEffect(() => {
+    api<AllocationRun>('/api/allocation/latest').then((run) => setResult((r) => r ?? { upload: null, run }), () => undefined)
+  }, [])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -56,11 +62,8 @@ export default function UploadTab() {
       <h2 className="ui-page-title">Загрузка списка на вахту</h2>
       <Card>
         <form className="ui-stack" onSubmit={submit}>
-          <Input
-            type="file" accept=".xlsx" label="Файл Excel с листами «Заезд» и «Выезд»"
-            helper="Расселение выполняется сразу после загрузки"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
+          <p className="ui-muted" style={{ margin: 0 }}>Файл Excel отдела кадров с листами «Заезд» и «Выезд». Расселение выполняется сразу после загрузки.</p>
+          <FilePicker file={file} onChange={setFile} accept=".xlsx" />
           <div><Button type="submit" disabled={!file || busy}>{busy ? 'Идёт расселение' : 'Загрузить и расселить'}</Button></div>
         </form>
       </Card>
@@ -71,7 +74,9 @@ export default function UploadTab() {
       {run && result && (
         <>
           <p className="ui-muted">
-            Файл {run.wave_file ?? ''}: заезд {result.upload.arrivals}, выезд {result.upload.departures}. Прогон № {run.run_id}.
+            {result.upload
+              ? <>Файл {run.wave_file ?? ''}: заезд {result.upload.arrivals}, выезд {result.upload.departures}. Прогон № {run.run_id}.</>
+              : <>Последняя загрузка: файл {run.wave_file ?? ''}, прогон № {run.run_id}.</>}
           </p>
           <div className="ui-stat-grid">
             <StatCard label="Заселено" value={run.kpi.placed} tone="yellow" caption="размещения подтверждены" />

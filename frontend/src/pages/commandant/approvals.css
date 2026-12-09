@@ -1,0 +1,5 @@
+/* Очередь подтверждений: две строки на человека, причина отдельной строкой */
+.approval td { border-bottom: 0; }
+.approval__reason td { border-bottom: 1px solid var(--corp-gray-100); padding-top: 0; }
+.approval:last-child .approval__reason td { border-bottom: 0; }
+.approval__arrow { font-size: var(--fs-h4); color: var(--corp-orange); padding-left: 0; padding-right: 0; text-align: center; }

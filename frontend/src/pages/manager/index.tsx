@@ -1,5 +1,6 @@
 import { Alert, AppShell, Button, StatCard, useTab } from '../../components'
 import type { BuildingOccupancy, Occupancy } from '../../api/types'
+import { LatestUnplaced } from '../commandant/LatestUnplaced'
 import { OccupancyTable } from '../commandant/OccupancyTable'
 import { useLoad } from '../commandant/useLoad'
 
@@ -36,6 +37,7 @@ export default function Manager() {
               <StatCard label="Свободно" value={sum(bs, 'free')} tone="dark" caption={split(bs, 'free')} />
             </div>
             <OccupancyTable buildings={bs} showCamp />
+            <LatestUnplaced />
           </>
         )}
       </div>

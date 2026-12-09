@@ -25,7 +25,11 @@ export type AllocationRun = {
   stays: AllocStay[]; unplaced: UnplacedItem[]
   kpi: { placed: number; pending: number; unplaced: number }
 }
-export type Approval = Omit<AllocStay, 'approval_status'> & { check_in: string; check_out: string }
+export type BedInfo = { bed_code: string; room_number: string; room_status: string; corpus: string }
+// from_bed: где человек жил на прошлой вахте; home_bed: закреплённая койка по справочнику (у новых сотрудников нет)
+export type Approval = Omit<AllocStay, 'approval_status'> & {
+  check_in: string; check_out: string; from_bed: BedInfo | null; home_bed: BedInfo | null
+}
 // approve: {stay_id, approval_status}; reject: новое предложение либо {unplaced}
 export type RejectResult =
   | { stay_id: number; bed_code: string; room_number: string; corpus: string; approval_status: string }
