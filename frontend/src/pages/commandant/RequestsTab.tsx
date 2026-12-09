@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './commandant.css'
 import './requests.css'
 import { errorText } from '../../api/client'
 import { actOnRequest, listRequests } from '../../api/requests'
-import type { MaintenanceRequest, RequestStatus } from '../../api/types'
+import type { MaintenanceRequest, Occupancy, RequestStatus, RoomRepairResult } from '../../api/types'
 import { Alert, Badge, Button, EmptyState, Input, Loading, SectionTitle } from '../../components'
 import { useT } from '../../i18n'
 import { fmtDateTime } from './format'
 import { Chevron } from './icons'
+import { RepairRoom } from './RepairRoom'
 import { Segmented } from './Segmented'
+import { useLoad } from './useLoad'
 
 type StatusFilter = 'all' | RequestStatus
 type Form = { id: number; mode: 'take' | 'reject'; text: string }
@@ -16,8 +18,11 @@ const STATUSES: RequestStatus[] = ['new', 'in_progress', 'done', 'rejected']
 const TONE = { new: 'pending', in_progress: 'neutral', done: 'norma', rejected: 'neutral' } as const
 const isOpen = (r: MaintenanceRequest) => r.status === 'new' || r.status === 'in_progress'
 
-export default function RequestsTab({ onCount }: { onCount: (n: number) => void }) {
+export default function RequestsTab({ onCount, onRepaired, focusId }: { onCount: (n: number) => void; onRepaired: (r: RoomRepairResult) => void; focusId?: number | null }) {
   const { t } = useT()
+  // Комнаты на ремонте: из шахматных данных, чтобы пометить заявки, комнату которых уже вывели из работы
+  const { data: occ } = useLoad<Occupancy>('/api/occupancy')
+  const repairRooms = useMemo(() => new Set((occ?.rooms ?? []).filter((x) => x.status !== 'работает').map((x) => x.room_number)), [occ])
   const [list, setList] = useState<MaintenanceRequest[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -43,6 +48,16 @@ export default function RequestsTab({ onCount }: { onCount: (n: number) => void 
     }
   }, [onCount])
   useEffect(() => { void reload() }, [reload])
+
+  // Переход с шахматки по ссылке #requests/<id>: раскрыть заявку и показать её
+  const focused = useRef<number | null>(null)
+  useEffect(() => {
+    if (!focusId || !list || focused.current === focusId) return
+    focused.current = focusId
+    if (!list.some((r) => r.id === focusId)) return
+    setExpanded(focusId)
+    requestAnimationFrame(() => document.getElementById(`req-row-${focusId}`)?.scrollIntoView({ block: 'start' }))
+  }, [focusId, list])
 
   const count = (s: StatusFilter) => (list ?? []).filter((r) => s === 'all' || r.status === s).length
   const shown = useMemo(() => (list ?? [])
@@ -94,7 +109,7 @@ export default function RequestsTab({ onCount }: { onCount: (n: number) => void 
           const f = form?.id === r.id ? form : null
           const working = busy === r.id
           return (
-            <li key={r.id} className={`req${r.urgent && isOpen(r) ? ' req--urgent' : ''}`}>
+            <li key={r.id} id={`req-row-${r.id}`} className={`req${r.urgent && isOpen(r) ? ' req--urgent' : ''}`}>
               <button type="button" className="req__head" aria-expanded={open} aria-controls={`req-${r.id}`} onClick={() => { setExpanded(open ? null : r.id); setForm(null); setActionError(null) }}>
                 <Chevron open={open} />
                 <span className="req__main">
@@ -104,6 +119,7 @@ export default function RequestsTab({ onCount }: { onCount: (n: number) => void 
                 </span>
                 <span className="req__badges">
                   {r.urgent && <Badge tone="avariya">{t('commandant.req.urgentBadge')}</Badge>}
+                  {repairRooms.has(r.room_number) && <Badge tone="avariya">{t('commandant.req.repair.on')}</Badge>}
                   <Badge tone={TONE[r.status]}>{t(`commandant.req.status.${r.status}`)}</Badge>
                 </span>
                 <span className="req__date">{fmtDateTime(r.created_at)}</span>
@@ -128,7 +144,7 @@ export default function RequestsTab({ onCount }: { onCount: (n: number) => void 
                     {r.history.map((h, i) => (
                       <li key={i}>
                         <span className="hist__when">{fmtDateTime(h.at)}</span>
-                        <span><b>{t(`commandant.req.status.${h.status}`)}</b>, {t('request.by', { tabno: h.by })}{h.comment ? `: ${h.comment}` : ''}</span>
+                        <span><b>{t(`commandant.req.status.${h.status}`)}</b>, {h.byFio ?? t('request.by', { tabno: h.by })}{h.comment ? `: ${h.comment}` : ''}</span>
                       </li>
                     ))}
                   </ol>
@@ -138,6 +154,9 @@ export default function RequestsTab({ onCount }: { onCount: (n: number) => void 
                       {r.status === 'new' && <Button size="small" disabled={working} onClick={() => setForm({ id: r.id, mode: 'take', text: '' })}>{t('commandant.req.take')}</Button>}
                       {r.status === 'in_progress' && <Button size="small" disabled={working} onClick={() => void act(r, 'done')}>{working ? t('commandant.req.busy') : t('commandant.req.finish')}</Button>}
                       <Button size="small" variant="outline" disabled={working} onClick={() => setForm({ id: r.id, mode: 'reject', text: '' })}>{t('commandant.req.reject')}</Button>
+                      {repairRooms.has(r.room_number)
+                        ? <Badge tone="avariya">{t('commandant.req.repair.on')}</Badge>
+                        : <RepairRoom id={r.id} room={r.room_number} disabled={working} onDone={(res) => { setList((l) => (l ?? []).map((x) => (x.id === res.request.id ? res.request : x))); onRepaired(res) }} />}
                     </div>
                   )}
                   {f && (

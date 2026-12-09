@@ -1,14 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import './commandant.css'
-import { api, errorText } from '../../api/client'
-import type { AllocationRun, UploadResult } from '../../api/types'
+import { api, errorText, notifyDataChanged } from '../../api/client'
+import type { AllocationRun, UploadResult, UploadWarning } from '../../api/types'
 import { Alert, Badge, Button, Card, Loading, SectionTitle, StatCard, Table } from '../../components'
 import type { Column } from '../../components'
-import { useT } from '../../i18n'
+import { hasKey, useT } from '../../i18n'
 import { reasonText } from '../../i18n/reasonText'
+import { fmtDate } from './format'
 import { FilePicker } from './FilePicker'
 import { typeText } from './labels'
 import { ResetDemo } from './ResetDemo'
+import { RulesCheck } from './RulesCheck'
 
 type Stay = AllocationRun['stays'][number]
 
@@ -21,7 +23,7 @@ export default function UploadTab({ notice, onReset }: { notice?: string | null;
 
   // Последняя загрузка (в том числе сделанная коллегой из другого лагеря): результат виден без повторной загрузки файла
   useEffect(() => {
-    api<AllocationRun>('/api/allocation/latest').then((run) => setResult((r) => r ?? { upload: null, run }), () => undefined)
+    api<AllocationRun | null>('/api/allocation/latest').then((run) => { if (run) setResult((r) => r ?? { upload: null, run }) }, () => undefined)
   }, [])
 
   async function submit(e: FormEvent) {
@@ -35,6 +37,7 @@ export default function UploadTab({ notice, onReset }: { notice?: string | null;
       const upload = await api<UploadResult>('/api/shifts/upload', { form })
       const run = await api<AllocationRun>(`/api/allocation/${upload.run_id}`)
       setResult({ upload, run })
+      notifyDataChanged()
     } catch (err) {
       setResult(null)
       setError(errorText(err))
@@ -62,6 +65,12 @@ export default function UploadTab({ notice, onReset }: { notice?: string | null;
   ]
 
   const run = result?.run
+  // Предупреждения загрузки (не ошибки): текст по коду на языке интерфейса, даты дд.мм.гггг
+  const warnText = (w: UploadWarning) => {
+    if (!hasKey(`commandant.warn.${w.code}`)) return w.message
+    const p = Object.fromEntries(Object.entries(w.params ?? {}).map(([k, v]) => [k, typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDate(v) : String(v ?? '')]))
+    return t(`commandant.warn.${w.code}`, p)
+  }
   return (
     <div className="ui-stack">
       <SectionTitle>{t('commandant.upload.title')}</SectionTitle>
@@ -78,7 +87,10 @@ export default function UploadTab({ notice, onReset }: { notice?: string | null;
         </form>
       </Card>
 
+      <RulesCheck />
+
       {error && <Alert>{error}</Alert>}
+      {result?.upload?.warnings?.map((w, i) => <Alert key={`${w.code}-${i}`} info>{warnText(w)}</Alert>)}
       {busy && <Loading>{t('commandant.upload.processing')}</Loading>}
 
       {run && result && (

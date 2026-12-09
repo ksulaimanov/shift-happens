@@ -13,6 +13,7 @@ export default function Commandant() {
   const [newCount, setNewCount] = useState(0)
   const [epoch, setEpoch] = useState(0) // после сброса демо вкладки создаются заново
   const [notice, setNotice] = useState<string | null>(null)
+  const [apprNotice, setApprNotice] = useState<string | null>(null) // итог постановки комнаты на ремонт, виден на «Подтверждениях»
 
   const nav = (key: string, icon: Parameters<typeof Icon>[0]['name'], suffix = '') =>
     ({ key, label: t(`commandant.tab.${key}`) + suffix, short: t(`commandant.tab.${key}.short`) + suffix, icon: <Icon name={icon} size={22} /> })
@@ -23,7 +24,7 @@ export default function Commandant() {
     nav('occupancy', 'building'),
     nav('requests', 'tool', newCount > 0 ? ` (${newCount})` : ''),
   ]
-  const [tab, setTab] = useTab(NAV)
+  const [tab, setTab, arg] = useTab(NAV)
 
   // Счётчик новых заявок на вкладке: опрос раз в 30 секунд, на вкладке заявок его ведёт сама вкладка
   useEffect(() => {
@@ -33,15 +34,20 @@ export default function Commandant() {
     const id = setInterval(() => void load(), 30000)
     return () => clearInterval(id)
   }, [tab, epoch])
-  useEffect(() => { if (tab !== 'upload') setNotice(null) }, [tab])
+  useEffect(() => { if (tab !== 'upload') setNotice(null); if (tab !== 'approvals') setApprNotice(null) }, [tab])
 
   return (
     <AppShell nav={NAV} active={tab} onChange={setTab}>
       {tab === 'upload' && <UploadTab key={epoch} notice={notice} onReset={() => { setEpoch((e) => e + 1); setNewCount(0); setNotice(t('commandant.reset.done')) }} />}
-      {tab === 'approvals' && <ApprovalsTab key={epoch} />}
-      {tab === 'chess' && <ChessTab key={epoch} />}
+      {tab === 'approvals' && <ApprovalsTab key={epoch} notice={apprNotice} />}
+      {tab === 'chess' && <ChessTab key={epoch} onOpenRequest={(id) => setTab(`requests/${id}`)} />}
       {tab === 'occupancy' && <OccupancyTab key={epoch} />}
-      {tab === 'requests' && <RequestsTab key={epoch} onCount={setNewCount} />}
+      {tab === 'requests' && (
+        <RequestsTab
+          key={epoch} onCount={setNewCount} focusId={arg ? Number(arg) || null : null}
+          onRepaired={(r) => { setApprNotice(t('commandant.req.repair.done', { room: r.room_number, id: r.request.id, moved: r.moved.length, unplaced: r.unplaced.length })); setTab('approvals') }}
+        />
+      )}
     </AppShell>
   )
 }

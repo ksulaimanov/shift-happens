@@ -79,6 +79,7 @@ export const ru: Dict = {
   'error.female_floor_full_p4': 'Женский этаж заполнен, резерв корпуса П4 исчерпан',
   'error.overflow_p4': 'Корпус переполнен, сотрудник размещён в резерве П4',
   'error.needs_approval_p1': 'Размещение требует подтверждения коменданта',
+  'error.ROOM_ALREADY_ON_REPAIR': 'Комната уже на ремонте',
 }
 
 export const ky: Dict = {
@@ -157,4 +158,5 @@ export const ky: Dict = {
   'error.female_floor_full_p4': 'Аялдар кабаты толук, П4 корпусунун резерви түгөндү',
   'error.overflow_p4': 'Корпус толуп кетти, кызматкер П4 резервине жайгаштырылды',
   'error.needs_approval_p1': 'Жайгаштыруу коменданттын ырастоосун талап кылат',
+  'error.ROOM_ALREADY_ON_REPAIR': 'Бөлмө мурунтан эле ремонттоодо',
 }

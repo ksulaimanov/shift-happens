@@ -1,13 +1,13 @@
 // Заявки, уведомления и сброс демо по контракту docs/api-new.md. Бэкенд отдаёт свои формы
 // (room, urgency, commandant_comment, kind...), здесь они приводятся к типам интерфейса.
 import { api } from './client'
-import type { AppNotification, MaintenanceRequest, RequestCategory, RequestStatus } from './types'
+import type { AppNotification, MaintenanceRequest, RequestCategory, RequestStatus, RoomRepairResult } from './types'
 
 type ApiRequest = {
   id: number; camp: string; room: string; author_tabno: string; author_fio: string
   category: string; description: string; urgency: 'normal' | 'urgent'; status: RequestStatus
   assignee: string | null; commandant_comment: string | null; created_at: string; updated_at: string
-  history: { status: RequestStatus; comment: string | null; changed_by: string; created_at: string }[]
+  history: { status: RequestStatus; comment: string | null; changed_by: string; changed_by_fio?: string | null; created_at: string }[]
 }
 // В интерфейсе категория двери называется door_lock, на бэкенде door
 const catIn = (c: string) => (c === 'door' ? 'door_lock' : c) as RequestCategory
@@ -18,7 +18,7 @@ const toUi = (r: ApiRequest): MaintenanceRequest => ({
   author: { tabno: r.author_tabno, fio: r.author_fio },
   category: catIn(r.category), description: r.description, urgent: r.urgency === 'urgent',
   status: r.status, assignee: r.assignee, comment: r.commandant_comment, created_at: r.created_at,
-  history: r.history.map((h) => ({ at: h.created_at, status: h.status, by: h.changed_by, comment: h.comment })),
+  history: r.history.map((h) => ({ at: h.created_at, status: h.status, by: h.changed_by, byFio: h.changed_by_fio ?? null, comment: h.comment })),
 })
 
 type ApiNotification = {
@@ -61,3 +61,9 @@ export const markRead = async (id: number | 'all') => {
 }
 
 export const resetDemo = () => api<unknown>('/api/admin/reset', { method: 'POST' })
+
+/** Ставит комнату заявки на ремонт, жильцам создаёт временные места в П4 (ждут подтверждения коменданта). */
+export const repairRoom = async (id: number): Promise<RoomRepairResult> => {
+  const r = await api<Omit<RoomRepairResult, 'request'> & { request: ApiRequest }>(`/api/requests/${id}/room-repair`, { method: 'POST' })
+  return { ...r, request: toUi(r.request) }
+}

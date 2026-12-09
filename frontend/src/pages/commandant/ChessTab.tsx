@@ -14,7 +14,7 @@ import { useLoad } from './useLoad'
 type Tr = ReturnType<typeof useT>['t']
 
 /** Шахматка коек: корпус, этаж, комната, койка. Руководитель передаёт camps и переключает лагерь. */
-export default function ChessTab({ camps }: { camps?: string[] }) {
+export default function ChessTab({ camps, onOpenRequest }: { camps?: string[]; onOpenRequest?: (id: number) => void }) {
   const { t } = useT()
   const { user } = useAuth()
   const [camp, setCamp] = useState(camps?.[0] ?? '')
@@ -106,7 +106,7 @@ export default function ChessTab({ camps }: { camps?: string[] }) {
                 </section>
               ))}
             </div>
-            {room && <RoomPanel room={room} t={t} bedCode={bedCode} onClose={close} panelRef={panel} />}
+            {room && <RoomPanel room={room} t={t} bedCode={bedCode} onClose={close} panelRef={panel} onOpenRequest={onOpenRequest} />}
           </div>
         </>
       )}
@@ -147,7 +147,7 @@ function Room({ room, t, active, bedCode, onOpen }: { room: ChessRoom; t: Tr; ac
   )
 }
 
-function RoomPanel({ room, t, bedCode, onClose, panelRef }: { room: ChessRoom; t: Tr; bedCode: string | null; onClose: () => void; panelRef: React.RefObject<HTMLElement | null> }) {
+function RoomPanel({ room, t, bedCode, onClose, panelRef, onOpenRequest }: { room: ChessRoom; t: Tr; bedCode: string | null; onClose: () => void; panelRef: React.RefObject<HTMLElement | null>; onOpenRequest?: (id: number) => void }) {
   const closeBtn = useRef<HTMLButtonElement>(null)
   useEffect(() => { closeBtn.current?.focus() }, [room.key])
   return (
@@ -164,6 +164,11 @@ function RoomPanel({ room, t, bedCode, onClose, panelRef }: { room: ChessRoom; t
         {room.female && <span className="mark" aria-hidden="true">{t('commandant.chess.femaleMark')}</span>}
         {room.female && <span className="ui-muted">{t('commandant.chess.female')}</span>}
       </div>
+      {room.repair && room.repairRequestId !== null && (
+        onOpenRequest
+          ? <button type="button" className="linklike" aria-label={t('commandant.chess.repairRequestOpen', { id: room.repairRequestId })} onClick={() => onOpenRequest(room.repairRequestId!)}>{t('commandant.chess.repairRequest', { id: room.repairRequestId })}</button>
+          : <p className="ui-muted panel__sum">{t('commandant.chess.repairRequest', { id: room.repairRequestId })}</p>
+      )}
       <p className="ui-muted panel__sum">{t('commandant.chess.beds', { n: room.beds.length })}, {t('commandant.chess.residents', { n: room.residents.length })}</p>
       <ul className="panel__list">
         {room.beds.map((b) => (

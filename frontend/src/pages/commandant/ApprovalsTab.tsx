@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './approvals.css'
 import './commandant.css'
-import { api, errorText } from '../../api/client'
+import { api, errorText, notifyDataChanged } from '../../api/client'
 import type { Approval, BedInfo, RejectResult } from '../../api/types'
 import { Alert, Badge, Button, EmptyState, Loading, SectionTitle } from '../../components'
 import { tr, useT } from '../../i18n'
@@ -25,7 +25,7 @@ function Bed({ bed, note }: { bed: BedInfo; note: string | null }) {
   )
 }
 
-export default function ApprovalsTab() {
+export default function ApprovalsTab({ notice }: { notice?: string | null }) {
   const { t } = useT()
   const { data, error, loading, reload } = useLoad<Approval[]>('/api/approvals')
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -46,6 +46,7 @@ export default function ApprovalsTab() {
           : t('commandant.appr.rejectedNew', { fio: a.fio, where: where(r) })
         setNotes((n) => [text, ...n])
       }
+      notifyDataChanged()
       await reload()
     } catch (e) {
       setActionError(errorText(e))
@@ -62,6 +63,7 @@ export default function ApprovalsTab() {
       </div>
       {error && <Alert>{error}</Alert>}
       {actionError && <Alert>{actionError}</Alert>}
+      {notice && <Alert info>{notice}</Alert>}
       {notes.slice(0, 5).map((n, i) => <Alert key={`${i}-${n}`} info>{n}</Alert>)}
       {loading && !data && <Loading>{t('commandant.appr.loading')}</Loading>}
       {data && data.length === 0 && <EmptyState title={t('commandant.appr.empty')}>{t('commandant.appr.emptyHint')}</EmptyState>}

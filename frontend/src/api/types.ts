@@ -14,7 +14,8 @@ export type Me = {
 }
 
 // Расселение
-export type UploadResult = { run_id: number; arrivals: number; departures: number; placed: number; unplaced: number }
+export type UploadWarning = { code: string; message: string; params: ReasonParams }
+export type UploadResult = { run_id: number; arrivals: number; departures: number; placed: number; unplaced: number; warnings: UploadWarning[] }
 export type AllocStay = {
   stay_id: number; tabno: string; fio: string; bed_code: string; room_number: string; corpus: string; camp: string
   assignment_type: string; temp_reason: string | null; approval_status: string; reason: string | null
@@ -41,7 +42,7 @@ export type BuildingOccupancy = {
 }
 export type Occupancy = {
   buildings: BuildingOccupancy[]
-  rooms: { room_number: string; corpus: string; status: string; female_floor: boolean; residents: { tabno: string; fio: string; approval_status: string }[] }[]
+  rooms: { room_number: string; corpus: string; status: string; female_floor: boolean; repair_request_id?: number | null; residents: { tabno: string; fio: string; approval_status: string }[] }[]
 }
 
 // Спорт
@@ -62,7 +63,7 @@ export type RosterItem = { booking_id: number; tabno: string; fio: string; atten
 // Заявки на обслуживание и уведомления (контракт: docs/frontend-needs.md)
 export type RequestCategory = 'plumbing' | 'electricity' | 'heating' | 'door_lock' | 'furniture' | 'other'
 export type RequestStatus = 'new' | 'in_progress' | 'done' | 'rejected'
-export type RequestEvent = { at: string; status: RequestStatus; by: string; comment: string | null }
+export type RequestEvent = { at: string; status: RequestStatus; by: string; byFio: string | null; comment: string | null }
 export type MaintenanceRequest = {
   id: number; camp: string; room_number: string; corpus: string
   author: { tabno: string; fio: string }
@@ -74,4 +75,17 @@ export type ReasonParams = Record<string, string | number | boolean | null>
 export type AppNotification = {
   id: number; code: string; text: string; read: boolean; created_at: string; request_id: number | null
   reason_code: string | null; reason_params: ReasonParams
+}
+
+// Проверка правил и ремонт комнаты по заявке (docs/api-new.md, «Финальные дополнения»)
+export type ViolationCode = 'BED_OVERLAP' | 'SHIFT_MIX' | 'GENDER_FLOOR' | 'REPAIR_ROOM' | 'FOREIGN_CAMP'
+export type Violation = {
+  code: string; bed_code: string | null; room_number: string; corpus: string; camp: string
+  people: { tabno: string; fio: string; shift: string | null; check_in: string; check_out: string }[]
+}
+export type RulesCheckResult = { checked_at: string; camp: string | null; stays_checked: number; violations: Violation[] }
+export type RoomRepairResult = {
+  request: MaintenanceRequest; room_number: string; room_status: string
+  moved: { stay_id: number; tabno: string; fio: string; bed_code: string }[]
+  unplaced: UnplacedItem[]
 }

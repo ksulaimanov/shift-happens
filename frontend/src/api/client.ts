@@ -65,3 +65,6 @@ export function errorText(e: unknown): string {
   if (e instanceof ApiError && e.code && hasKey(`error.${e.code}`)) return tr(`error.${e.code}`)
   return e instanceof Error ? e.message : tr('error.unknown')
 }
+
+/** Данные расселения изменились (загрузка списка, решение коменданта, ремонт, сброс демо): карточки, зависящие от них, обновляются. */
+export const notifyDataChanged = () => window.dispatchEvent(new Event('sh:data-changed'))

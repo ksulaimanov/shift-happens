@@ -41,7 +41,7 @@ function RequestCard({ r }: { r: MaintenanceRequest }) {
             {r.history.map((h, i) => (
               <li key={i}>
                 <div className="w-hist__row"><StatusBadge status={h.status} /><span className="ui-muted">{fmtDateTime(h.at)}</span></div>
-                <div className="ui-muted">{t('request.by', { tabno: h.by })}{h.comment ? `: ${h.comment}` : ''}</div>
+                <div className="ui-muted">{h.byFio ?? t('request.by', { tabno: h.by })}{h.comment ? `: ${h.comment}` : ''}</div>
               </li>
             ))}
           </ol>

@@ -5,6 +5,7 @@ import type { BuildingOccupancy, Occupancy } from '../../api/types'
 import { useT } from '../../i18n'
 import ChessTab from '../commandant/ChessTab'
 import { LatestUnplaced } from '../commandant/LatestUnplaced'
+import { RulesCheck } from '../commandant/RulesCheck'
 import { OccupancyTable } from '../commandant/OccupancyTable'
 import { ResetDemo } from '../commandant/ResetDemo'
 import { useLoad } from '../commandant/useLoad'
@@ -44,6 +45,7 @@ function Overview() {
             <StatCard label={t('commandant.state.pending')} value={sum(bs, 'pending')} caption={split(bs, 'pending')} />
             <StatCard label={t('manager.kpi.free')} value={sum(bs, 'free')} tone="dark" caption={split(bs, 'free')} />
           </div>
+          <RulesCheck camps={CAMPS} />
           <OccupancyTable buildings={bs} rooms={data.rooms} showCamp />
           <LatestUnplaced />
         </>

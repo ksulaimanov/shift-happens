@@ -19,7 +19,7 @@ export type RawOccupancy = { buildings: Occupancy['buildings']; rooms: RawRoom[]
 export type ChessBed = { code: string; label: string; state: BedState; resident: Resident | null }
 export type ChessRoom = {
   key: string; number: string; corpus: string; floor: number
-  repair: boolean; female: boolean; beds: ChessBed[]; residents: Resident[]
+  repair: boolean; repairRequestId: number | null; female: boolean; beds: ChessBed[]; residents: Resident[]
 }
 export type ChessFloor = { floor: number; female: boolean; rooms: ChessRoom[] }
 export type ChessCorpus = { corpus: string; floors: ChessFloor[]; rooms: ChessRoom[] }
@@ -93,7 +93,7 @@ export function normalizeRooms(occ: RawOccupancy): { corpora: ChessCorpus[]; est
         const code = r.beds?.[i]?.bed_code ?? `${r.room_number}-${i + 1}`
         return { code, label: code.split('-').pop() ?? String(i + 1), state: stateOf(res, repair), resident: res }
       })
-      return { key: r.room_number, number: r.room_number, corpus: r.corpus, floor: floorOf(r.room_number), repair, female: r.female_floor, beds, residents }
+      return { key: r.room_number, number: r.room_number, corpus: r.corpus, floor: floorOf(r.room_number), repair, repairRequestId: r.repair_request_id ?? null, female: r.female_floor, beds, residents }
     })
 
     const floors = [...new Set(rooms.map((r) => r.floor))].sort((a, c) => a - c).map((f) => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './commandant.css'
-import { errorText } from '../../api/client'
+import { errorText, notifyDataChanged } from '../../api/client'
 import { resetDemo } from '../../api/requests'
 import { Alert, Button } from '../../components'
 import { useT } from '../../i18n'
@@ -25,6 +25,7 @@ export function ResetDemo({ onDone }: { onDone: () => void }) {
     setError(null)
     try {
       await resetDemo()
+      notifyDataChanged()
       setOpen(false)
       onDone()
     } catch (e) {

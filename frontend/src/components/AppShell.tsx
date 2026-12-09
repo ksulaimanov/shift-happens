@@ -8,19 +8,17 @@ import { Button } from './ui'
 
 export type NavItem = { key: string; label: string; short?: string; icon?: ReactNode } // short: короткая подпись для нижней навигации телефона
 
-/** Вкладка роли хранится в location.hash, чтобы переживать обновление страницы. */
-export function useTab(items: NavItem[]): [string, (key: string) => void] {
-  const read = () => {
-    const h = window.location.hash.slice(1)
-    return items.some((i) => i.key === h) ? h : items[0].key
-  }
-  const [tab, setTab] = useState(read)
+/** Вкладка роли хранится в location.hash, чтобы переживать обновление страницы. Хеш вида «requests/6»: вкладка и необязательный параметр (третий элемент). */
+export function useTab(items: NavItem[]): [string, (key: string) => void, string | null] {
+  const [raw, setRaw] = useState(() => window.location.hash.slice(1))
   useEffect(() => {
-    const on = () => setTab(read())
+    const on = () => setRaw(window.location.hash.slice(1))
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
-  })
-  return [tab, (key) => { window.location.hash = key }]
+  }, [])
+  const [key, arg] = raw.split('/')
+  const tab = items.some((i) => i.key === key) ? key : items[0].key
+  return [tab, (k) => { window.location.hash = k }, items.some((i) => i.key === key) ? arg ?? null : null]
 }
 
 /** Каркас страницы роли: шапка с вкладками на десктопе, нижняя навигация на телефоне. */

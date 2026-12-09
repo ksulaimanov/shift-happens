@@ -1,0 +1,10 @@
+/* Проверка правил: статус, сводка и список нарушений; нарушения отмечены текстом и бейджем, не только цветом */
+.check__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
+.check__sum { margin: 0; font-weight: 500; }
+.check__time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.check__list { display: flex; flex-direction: column; gap: var(--sp-3); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+.check__item { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border-left: 3px solid var(--status-avariya); border-radius: var(--radius-md); background: var(--corp-gray-100); }
+.check__rule { font-weight: 500; }
+.check__people { margin: var(--sp-1) 0 0; padding: 0; list-style: none; font-size: var(--fs-body-sm); }
+.check__people li { padding: var(--sp-1) 0; }
+@media (max-width: 768px) { .check__time { margin-left: 0; width: 100%; } }
