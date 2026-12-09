@@ -11,8 +11,8 @@ const COLUMNS: Column<Stay>[] = [
   { key: 'fio', header: 'ФИО' },
   { key: 'tabno', header: 'Таб. №' },
   { key: 'corpus', header: 'Корпус' },
-  { key: 'room_number', header: 'Комната' },
-  { key: 'bed_code', header: 'Койка' },
+  { key: 'room_number', header: 'Комната', render: (s) => <span style={{ whiteSpace: 'nowrap' }}>{s.room_number}</span> },
+  { key: 'bed_code', header: 'Койка', render: (s) => <span style={{ whiteSpace: 'nowrap' }}>{s.bed_code}</span> },
   {
     key: 'assignment_type', header: 'Тип размещения',
     render: (s) => (
