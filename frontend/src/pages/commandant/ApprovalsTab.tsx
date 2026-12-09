@@ -7,6 +7,8 @@ import { REASON_LABEL, TYPE_LABEL } from './labels'
 import { useLoad } from './useLoad'
 
 const where = (a: { corpus: string; room_number: string; bed_code: string }) => `корпус ${a.corpus}, комната ${a.room_number}, койка ${a.bed_code}`
+// 2026-12-23 -> 23.12.2026
+const fmtDate = (iso: string) => iso.split('-').reverse().join('.')
 
 export default function ApprovalsTab() {
   const { data, error, loading, reload } = useLoad<Approval[]>('/api/approvals')
@@ -38,7 +40,7 @@ export default function ApprovalsTab() {
 
   const columns: Column<Approval>[] = [
     { key: 'fio', header: 'Сотрудник', render: (a) => <>{a.fio}<div className="ui-muted">Таб. № {a.tabno}</div></> },
-    { key: 'period', header: 'Период', render: (a) => <span style={{ whiteSpace: 'nowrap' }}>{a.check_in} — {a.check_out}</span> },
+    { key: 'period', header: 'Период', render: (a) => <span style={{ whiteSpace: 'nowrap' }}>{fmtDate(a.check_in)} — {fmtDate(a.check_out)}</span> },
     {
       key: 'from', header: 'Основание',
       render: (a) => (
