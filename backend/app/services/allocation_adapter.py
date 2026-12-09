@@ -124,7 +124,7 @@ def save_allocation_result(
     for n in notifications:
         bed = bed_rows.get(n.bed_id) if n.bed_id else None
         session.add(Notification(
-            role=n.role, tabno=n.tabno, fio=n.fio, code=n.code, message=n.message,
+            role=n.role, tabno=n.tabno, fio=n.fio, code=n.code, message=n.message, camp=n.camp,
             bed_id=bed.id if bed else None, status="новое", allocation_run_id=run.id,
         ))
 
@@ -191,7 +191,7 @@ def reject_stay(session: Session, state: alloc.State, stay_id: int) -> tuple[Sta
     for n in notifications:
         bed = bed_rows.get(n.bed_id) if n.bed_id else None
         session.add(Notification(
-            role=n.role, tabno=n.tabno, fio=n.fio, code=n.code, message=n.message,
+            role=n.role, tabno=n.tabno, fio=n.fio, code=n.code, message=n.message, camp=n.camp,
             bed_id=bed.id if bed else None, status="новое",
         ))
 

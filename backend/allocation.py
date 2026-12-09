@@ -192,6 +192,12 @@ class Notification:
     code: str
     message: str
     bed_id: str | None = None
+    # Лагерь человека из строки Excel (Person.camp) на момент создания
+    # уведомления — не тот же самый источник, что Employee.camp, у новых
+    # сотрудников которого нет. Нужен для фильтрации unplaced по лагерю
+    # коменданта в app/routers/allocation.py без обращения к Employee (см.
+    # ORM Notification.camp и docs/audit.md, проблема №7).
+    camp: str | None = None
 
 
 @dataclass
@@ -490,7 +496,7 @@ def _place_without_home(
         return _PlacementResult(
             bed=None, unplaced_code="NO_BED_IN_CAMP", unplaced_reason=_shortage_reason(person),
             notification=Notification(
-                role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP",
+                role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP", camp=person.camp,
                 message=(
                     f"В Лагере 2700 нет свободных мест для {_SHIFT_GENITIVE.get(person.shift, person.shift)} "
                     f"смены: сотруднику {person.fio} (таб. № {person.tabno}) не нашлось койки."
@@ -513,7 +519,7 @@ def _place_without_home(
                     "(на время проживания помечена женской)"
                 ),
                 notification=Notification(
-                    role="manager", tabno=person.tabno, fio=person.fio, code="female_floor_full_p4",
+                    role="manager", tabno=person.tabno, fio=person.fio, code="female_floor_full_p4", camp=person.camp,
                     message=(
                         f"Женский этаж П3 полон: сотрудница {person.fio} (таб. № {person.tabno}) временно "
                         f"размещена в комнате {p4_bed.room_id} корпуса П4 — на время её проживания комната "
@@ -526,7 +532,7 @@ def _place_without_home(
             bed=None, unplaced_code="female_floor_full",
             unplaced_reason="нет свободных мест на женском этаже П3 и пустых комнат в П4",
             notification=Notification(
-                role="manager", tabno=person.tabno, fio=person.fio, code="female_floor_full",
+                role="manager", tabno=person.tabno, fio=person.fio, code="female_floor_full", camp=person.camp,
                 message=(
                     f"На женском этаже П3 и в резерве П4 не осталось мест: сотруднице {person.fio} "
                     f"(таб. № {person.tabno}) не нашлось койки."
@@ -546,7 +552,7 @@ def _place_without_home(
             bed=None, unplaced_code="NO_BED_IN_CAMP",
             unplaced_reason="новый сотрудник: нет свободных мест ни у коллег, ни в резервном корпусе П4",
             notification=Notification(
-                role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP",
+                role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP", camp=person.camp,
                 message=(
                     f"Новому сотруднику {person.fio} (таб. № {person.tabno}, {person.department}) не нашлось "
                     "места ни у коллег, ни в резервном корпусе П4."
@@ -570,7 +576,7 @@ def _place_without_home(
                 f"в профильном корпусе {preferred or 'подразделения'} нет мест, временно в П4",
             ),
             notification=Notification(
-                role="manager", tabno=person.tabno, fio=person.fio, code="overflow_p4",
+                role="manager", tabno=person.tabno, fio=person.fio, code="overflow_p4", camp=person.camp,
                 message=(
                     f"{person.fio} (таб. № {person.tabno}, {person.department}) временно размещён "
                     f"в резервном корпусе П4 — в корпусе {preferred or 'подразделения'} нет свободных мест. "
@@ -590,7 +596,7 @@ def _place_without_home(
                     f"свободных мест нет ни в корпусе {preferred or 'подразделения'}, ни в П4, предложен П1",
                 ),
                 notification=Notification(
-                    role="manager", tabno=person.tabno, fio=person.fio, code="needs_approval_p1",
+                    role="manager", tabno=person.tabno, fio=person.fio, code="needs_approval_p1", camp=person.camp,
                     message=(
                         f"{person.fio} (таб. № {person.tabno}, {person.department}) направлен в резерв П1 "
                         f"(вне профиля подразделения) — свободных мест нет ни в корпусе "
@@ -606,7 +612,7 @@ def _place_without_home(
             f"свободных мест не осталось ни в корпусе {preferred or 'подразделения'}, ни в резерве (П4, П1)"
         ),
         notification=Notification(
-            role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP",
+            role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP", camp=person.camp,
             message=(
                 f"Свободных мест не осталось ни в корпусе {preferred or 'подразделения'}, ни в резерве "
                 f"(П4, П1): сотруднику {person.fio} (таб. № {person.tabno}) не нашлось койки."

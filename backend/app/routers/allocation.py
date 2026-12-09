@@ -9,6 +9,7 @@ HTTP-слой: разбор multipart-файла, проверки и сериа
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from io import BytesIO
 from pathlib import Path
 
@@ -23,7 +24,7 @@ import allocation as alloc
 from app.config import get_demo_today
 from app.db import get_db
 from app.dependencies import require_role
-from app.models import AllocationRun, Bed, Building, Employee, Notification, Room, Stay, User
+from app.models import AllocationRun, Bed, Building, Notification, Room, Stay, User
 from app.services.allocation_adapter import load_state_from_db, save_allocation_result
 
 router = APIRouter(prefix="/api", tags=["allocation"])
@@ -108,6 +109,23 @@ async def upload_shift_wave(
             return []
         if not people:
             errors.append(f"На листе «{name}» нет ни одной строки с таб. №")
+            return people
+
+        # Дубль таб. № ВНУТРИ одного листа — это одна и та же строка отдела
+        # кадров, продублированная по ошибке (две Stay на разных койках для
+        # одного человека сразу нарушили бы правило "один человек — одна
+        # койка"). Один и тот же таб. № и в "Заезд", и в "Выезд" одной волны —
+        # легальный сменщик, здесь не проверяется (проверяем каждый лист
+        # отдельно).
+        counts = Counter(p.tabno for p in people)
+        duplicate_tabnos = sorted(tabno for tabno, count in counts.items() if count > 1)
+        if duplicate_tabnos:
+            for tabno in duplicate_tabnos:
+                errors.append(
+                    f"На листе «{name}» таб. № {tabno} встречается несколько раз — "
+                    "у каждого сотрудника должна быть одна строка"
+                )
+            return []
         return people
 
     arrivals = parse_sheet("Заезд")
@@ -115,11 +133,37 @@ async def upload_shift_wave(
     if errors:
         return JSONResponse(status_code=400, content={"errors": errors})
 
-    assignments, unplaced, notifications = alloc.allocate(arrivals, departures, state)
-
     # Дата прогона — начало волны (самая ранняя дата заезда), иначе "сегодня"
     # демо-системы (например, волна состоит только из выездов).
     run_date = min((p.check_in for p in arrivals), default=get_demo_today())
+
+    # Защита от повторной загрузки той же волны (комендант забыл, что уже
+    # загрузил, или тот же файл грузят второй раз на показе). Правильное
+    # решение — контрольная сумма содержимого файла в отдельной колонке
+    # AllocationRun (например AllocationRun.wave_checksum: str | None), но
+    # orm.py вне зоны этой правки, а добавленного под эту задачу поля там
+    # нет (в отличие от Notification.camp, который уже подготовлен). Поэтому
+    # сознательно используем более слабую, но ничего не трогающую в чужом
+    # файле проверку: совпадение имени файла И даты начала волны среди уже
+    # сохранённых прогонов. Она не отличит два РАЗНЫХ файлов с одинаковым
+    # именем волны — для демо/реальной работы коменданта этого достаточно
+    # (имя файла волны включает дату и обычно не переиспользуется для другой
+    # волны); если понадобится точный контроль по содержимому байтов файла,
+    # нужно поле с контрольной суммой в AllocationRun.
+    if file.filename:
+        duplicate_run = (
+            db.query(AllocationRun)
+            .filter(AllocationRun.wave_file == file.filename, AllocationRun.run_date == run_date)
+            .order_by(AllocationRun.id.desc())
+            .first()
+        )
+        if duplicate_run is not None:
+            return JSONResponse(status_code=409, content={"errors": [
+                f"Этот список уже загружен {run_date.strftime('%d.%m.%Y')}, прогон № {duplicate_run.id}. "
+                "Повторная загрузка того же списка не нужна."
+            ]})
+
+    assignments, unplaced, notifications = alloc.allocate(arrivals, departures, state)
 
     run = save_allocation_result(
         db, state, departures, assignments, notifications,
@@ -200,11 +244,12 @@ def _run_payload(db: Session, run: AllocationRun, effective_camp: str | None) ->
     # "Не хватило места" (Unplaced из allocate()) не хранится отдельной
     # таблицей — повторно используем Notification этого же прогона с кодами
     # unplaced-типа (вариант "б" из ТЗ: проще, чем вводить отдельную таблицу
-    # Unplaced, и этого достаточно для отчёта). Notification не хранит camp,
-    # поэтому фильтруем по camp через Employee.tabno, когда сотрудник уже
-    # известен справочнику; для совсем новых сотрудников camp определить
-    # негде — такие строки показываются независимо от фильтра (редкий
-    # случай, явно принятое упрощение).
+    # Unplaced, и этого достаточно для отчёта). Notification.camp — лагерь
+    # из строки Excel (Person.camp), заполняется в allocation.py/
+    # allocation_adapter.py при создании уведомления; фильтруем напрямую по
+    # нему, а не через Employee.tabno — у новых сотрудников (самый частый
+    # случай для unplaced) записи в Employee нет вообще, и прежний способ
+    # пропускал их без фильтрации по лагерю (docs/audit.md, проблема №7).
     notif_rows = (
         db.query(Notification)
         .filter(Notification.allocation_run_id == run_id, Notification.code.in_(_UNPLACED_CODES))
@@ -212,9 +257,7 @@ def _run_payload(db: Session, run: AllocationRun, effective_camp: str | None) ->
     )
     unplaced = []
     for n in notif_rows:
-        emp = db.query(Employee).filter(Employee.tabno == n.tabno).first()
-        emp_camp = emp.camp if emp else None
-        if effective_camp and emp_camp and emp_camp != effective_camp:
+        if effective_camp and n.camp and n.camp != effective_camp:
             continue
         unplaced.append({"tabno": n.tabno, "fio": n.fio, "code": n.code, "reason": n.message})
 
