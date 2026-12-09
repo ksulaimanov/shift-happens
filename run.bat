@@ -16,6 +16,15 @@ where py >nul 2>nul && set "SYSPY=py -3"
 if not defined SYSPY where python >nul 2>nul && set "SYSPY=python"
 if not defined SYSPY ( echo ОШИБКА: не найден Python. Установите Python 3.11+ и повторите запуск. & goto :fail )
 where node >nul 2>nul || ( echo ОШИБКА: не найден Node.js. Установите Node.js 20+ и повторите запуск. & goto :fail )
+
+for /f "usebackq delims=" %%v in (`%SYSPY% -c "import platform; print(platform.python_version())" 2^>nul`) do set "PYVER=%%v"
+%SYSPY% -c "import sys; sys.exit(0 if sys.version_info ^>= (3, 11) else 1)" >nul 2>nul
+if errorlevel 1 ( echo ОШИБКА: нужен Python 3.11 или новее, у вас обнаружен %PYVER%. Обновите Python и запустите снова. & goto :fail )
+
+for /f "usebackq delims=" %%v in (`node --version`) do set "NODEVER=%%v"
+node -e "process.exit(parseInt(process.versions.node.split('.')[0],10) ^>= 20 ? 0 : 1)" >nul 2>nul
+if errorlevel 1 ( echo ОШИБКА: нужен Node.js 20 или новее, у вас обнаружен %NODEVER%. Обновите Node.js и запустите снова. & goto :fail )
+
 for %%P in (%BACKEND_PORT% %FRONT_PORT%) do (
   netstat -ano | findstr /R /C:":%%P .*LISTENING" >nul && ( echo ОШИБКА: порт %%P уже занят. Закройте программу, которая его использует, или задайте другой: set BACKEND_PORT=... ^& set FRONT_PORT=... & goto :fail )
 )
@@ -58,21 +67,36 @@ call :wait_http http://127.0.0.1:%BACKEND_PORT%/health 30 || ( echo ОШИБКА
 
 rem --- фронтенд ---
 cd /d "%ROOT%\frontend" || ( echo ОШИБКА: нет каталога frontend. & goto :stop_fail )
-if not exist node_modules (
-  echo =^> Устанавливаю npm-зависимости ^(нужен интернет^)...
-  call npm install || echo ПРЕДУПРЕЖДЕНИЕ: npm install завершился с ошибкой.
-  if not exist node_modules ( echo ОШИБКА: node_modules не установлены. Подключитесь к интернету и повторите запуск. & goto :stop_fail )
-) else (
-  echo =^> npm-зависимости уже установлены.
-)
-echo =^> Собираю фронт ^(npm run build^)...
-call npm run build >"%ROOT%\frontend-build.log" 2>&1
-if errorlevel 1 (
-  if exist dist ( echo ПРЕДУПРЕЖДЕНИЕ: сборка фронта не удалась ^(frontend-build.log^), использую предыдущую сборку dist. ) else ( echo ОШИБКА: сборка фронта не удалась и готовой сборки dist нет, см. frontend-build.log & goto :stop_fail )
-)
 
-echo =^> Запускаю фронт на 0.0.0.0:%FRONT_PORT% ^(лог: frontend.log^)...
-start "" /b cmd /c "node_modules\.bin\vite.cmd preview --host 0.0.0.0 --port %FRONT_PORT% --strictPort >"%ROOT%\frontend.log" 2>&1"
+rem Офлайн-путь: node_modules нет (например, принесли только папку dist без
+rem интернета), но готовая сборка уже есть — раздаём её через встроенный
+rem сервер Python без Node вообще. Запасной путь, основной — dev/build ниже.
+set "FRONT_MODE=dev"
+if not exist node_modules if exist dist\index.html set "FRONT_MODE=static"
+set "STATICPY=%TEMP%\shift_happens_static_server.py"
+set "STATICPY_B64=aW1wb3J0IGh0dHAuc2VydmVyLCBzb2NrZXRzZXJ2ZXIsIHVybGxpYi5yZXF1ZXN0LCB1cmxsaWIuZXJyb3IsIHN5cywgb3MKCnBvcnQgPSBpbnQoc3lzLmFyZ3ZbMV0pCmJhY2tlbmQgPSBzeXMuYXJndlsyXQpvcy5jaGRpcihzeXMuYXJndlszXSkKCmNsYXNzIEhhbmRsZXIoaHR0cC5zZXJ2ZXIuU2ltcGxlSFRUUFJlcXVlc3RIYW5kbGVyKToKICAgIGRlZiBfcHJveHkoc2VsZiwgbWV0aG9kKToKICAgICAgICBsZW5ndGggPSBpbnQoc2VsZi5oZWFkZXJzLmdldCgiQ29udGVudC1MZW5ndGgiKSBvciAwKQogICAgICAgIGJvZHkgPSBzZWxmLnJmaWxlLnJlYWQobGVuZ3RoKSBpZiBsZW5ndGggZWxzZSBOb25lCiAgICAgICAgcmVxID0gdXJsbGliLnJlcXVlc3QuUmVxdWVzdChiYWNrZW5kICsgc2VsZi5wYXRoLCBkYXRhPWJvZHksIG1ldGhvZD1tZXRob2QpCiAgICAgICAgZm9yIGggaW4gKCJBdXRob3JpemF0aW9uIiwgIkNvbnRlbnQtVHlwZSIpOgogICAgICAgICAgICBpZiBoIGluIHNlbGYuaGVhZGVyczoKICAgICAgICAgICAgICAgIHJlcS5hZGRfaGVhZGVyKGgsIHNlbGYuaGVhZGVyc1toXSkKICAgICAgICB0cnk6CiAgICAgICAgICAgIHJlc3AgPSB1cmxsaWIucmVxdWVzdC51cmxvcGVuKHJlcSkKICAgICAgICAgICAgc3RhdHVzID0gcmVzcC5zdGF0dXMKICAgICAgICBleGNlcHQgdXJsbGliLmVycm9yLkhUVFBFcnJvciBhcyBlOgogICAgICAgICAgICByZXNwID0gZQogICAgICAgICAgICBzdGF0dXMgPSBlLmNvZGUKICAgICAgICBzZWxmLnNlbmRfcmVzcG9uc2Uoc3RhdHVzKQogICAgICAgIGZvciBrLCB2IGluIHJlc3AuaGVhZGVycy5pdGVtcygpOgogICAgICAgICAgICBpZiBrLmxvd2VyKCkgbm90IGluICgidHJhbnNmZXItZW5jb2RpbmciLCAiY29ubmVjdGlvbiIpOgogICAgICAgICAgICAgICAgc2VsZi5zZW5kX2hlYWRlcihrLCB2KQogICAgICAgIHNlbGYuZW5kX2hlYWRlcnMoKQogICAgICAgIHNlbGYud2ZpbGUud3JpdGUocmVzcC5yZWFkKCkpCgogICAgZGVmIGRvX0dFVChzZWxmKToKICAgICAgICBpZiBzZWxmLnBhdGguc3RhcnRzd2l0aCgiL2FwaSIpIG9yIHNlbGYucGF0aC5zdGFydHN3aXRoKCIvYXV0aCIpOgogICAgICAgICAgICBzZWxmLl9wcm94eSgiR0VUIikKICAgICAgICBlbHNlOgogICAgICAgICAgICBzdXBlcigpLmRvX0dFVCgpCgogICAgZGVmIGRvX1BPU1Qoc2VsZik6CiAgICAgICAgc2VsZi5fcHJveHkoIlBPU1QiKQoKICAgIGRlZiBkb19ERUxFVEUoc2VsZik6CiAgICAgICAgc2VsZi5fcHJveHkoIkRFTEVURSIpCgogICAgZGVmIGxvZ19tZXNzYWdlKHNlbGYsIGZtdCwgKmFyZ3MpOgogICAgICAgIHBhc3MKCnNvY2tldHNlcnZlci5UQ1BTZXJ2ZXIuYWxsb3dfcmV1c2VfYWRkcmVzcyA9IFRydWUKd2l0aCBzb2NrZXRzZXJ2ZXIuVENQU2VydmVyKCgiMC4wLjAuMCIsIHBvcnQpLCBIYW5kbGVyKSBhcyBodHRwZDoKICAgIGh0dHBkLnNlcnZlX2ZvcmV2ZXIoKQo="
+
+if "%FRONT_MODE%"=="static" (
+  echo =^> node_modules нет, но frontend\dist уже собран — раздаю готовую сборку без npm ^(офлайн-режим^)...
+  powershell -NoProfile -Command "[IO.File]::WriteAllText('%STATICPY%', [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%STATICPY_B64%')))" || ( echo ОШИБКА: не удалось подготовить статический сервер фронта. & goto :stop_fail )
+  echo =^> Запускаю фронт на 0.0.0.0:%FRONT_PORT% статическим сервером Python ^(лог: frontend.log^)...
+  start "" /b cmd /c ""%PY%" "%STATICPY%" %FRONT_PORT% http://127.0.0.1:%BACKEND_PORT% "%ROOT%\frontend\dist" >"%ROOT%\frontend.log" 2>&1"
+) else (
+  if not exist node_modules (
+    echo =^> Устанавливаю npm-зависимости ^(нужен интернет^)...
+    call npm install || echo ПРЕДУПРЕЖДЕНИЕ: npm install завершился с ошибкой.
+    if not exist node_modules ( echo ОШИБКА: node_modules не установлены. Подключитесь к интернету и повторите запуск. & goto :stop_fail )
+  ) else (
+    echo =^> npm-зависимости уже установлены.
+  )
+  echo =^> Собираю фронт ^(npm run build^)...
+  call npm run build >"%ROOT%\frontend-build.log" 2>&1
+  if errorlevel 1 (
+    if exist dist ( echo ПРЕДУПРЕЖДЕНИЕ: сборка фронта не удалась ^(frontend-build.log^), использую предыдущую сборку dist. ) else ( echo ОШИБКА: сборка фронта не удалась и готовой сборки dist нет, см. frontend-build.log & goto :stop_fail )
+  )
+  echo =^> Запускаю фронт на 0.0.0.0:%FRONT_PORT% ^(лог: frontend.log^)...
+  start "" /b cmd /c "node_modules\.bin\vite.cmd preview --host 0.0.0.0 --port %FRONT_PORT% --strictPort >"%ROOT%\frontend.log" 2>&1"
+)
 call :wait_http http://127.0.0.1:%FRONT_PORT%/ 30 || ( echo ОШИБКА: фронт не запустился за 30 секунд, см. frontend.log & goto :stop_fail )
 
 rem --- адрес для телефонов ---
