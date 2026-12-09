@@ -155,7 +155,7 @@ export const ky: Dict = {
   'worker.bell.none': 'Билдирүү жок',
   'worker.bell.noneText': 'Арыздын статусу өзгөргөндө билдирүү ушул жерде пайда болот.',
   'worker.bell.read': 'Окулду',
-  'worker.bell.readAll': 'Баарын окулду деп белгилөө',
+  'worker.bell.readAll': 'Баары окулду',
   'worker.bell.close': 'Жабуу',
   'worker.bell.new': 'Жаңы',
   'notification.request_in_progress': '№{id} арыз иштетилүүдө',
