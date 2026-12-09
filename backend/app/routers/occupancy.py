@@ -94,8 +94,12 @@ def get_occupancy(
             for bed in room_beds:
                 for stay in stays_by_bed.get(bed.id, []):
                     residents.append({
+                        "bed_code": bed.bed_code,
                         "tabno": stay.tabno,
                         "fio": stay.fio,
+                        "shift": stay.shift,
+                        "check_in": stay.check_in,
+                        "check_out": stay.check_out,
                         "approval_status": stay.approval_status,
                     })
                     if is_usable:
@@ -107,6 +111,8 @@ def get_occupancy(
             rooms_out.append({
                 "room_number": room.room_number,
                 "corpus": building.code,
+                "floor": room.floor,
+                "capacity": room.capacity,
                 "status": room.status,
                 "female_floor": room.female_floor,
                 "residents": residents,

@@ -7,11 +7,14 @@ from app.models.orm import (
     Guest,
     Notification,
     PinnedHome,
+    RequestStatusEvent,
+    RequestTicket,
     Room,
     SportFacility,
     SportSession,
     Stay,
     User,
+    WorkerNotification,
 )
 
 __all__ = [
@@ -23,9 +26,12 @@ __all__ = [
     "Guest",
     "Notification",
     "PinnedHome",
+    "RequestStatusEvent",
+    "RequestTicket",
     "Room",
     "SportFacility",
     "SportSession",
     "Stay",
     "User",
+    "WorkerNotification",
 ]

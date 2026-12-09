@@ -192,6 +192,58 @@ class Booking(Base):
     session: Mapped["SportSession"] = relationship(back_populates="bookings")
 
 
+class RequestTicket(Base):
+    """Заявка на обслуживание комнаты (регламент): подаёт вахтовик,
+    обрабатывает комендант своего лагеря. Контракт — docs/api-new.md."""
+
+    __tablename__ = "requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    camp: Mapped[str] = mapped_column(String(32))
+    room: Mapped[str] = mapped_column(String(16))
+    author_tabno: Mapped[str] = mapped_column(String(16))
+    author_fio: Mapped[str] = mapped_column(String(128))
+    category: Mapped[str] = mapped_column(String(16))
+    description: Mapped[str] = mapped_column(Text)
+    urgency: Mapped[str] = mapped_column(String(16), default="normal")  # normal | urgent
+    status: Mapped[str] = mapped_column(String(16), default="new")  # new | in_progress | done | rejected
+    assignee: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    commandant_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+    )
+
+
+class RequestStatusEvent(Base):
+    """История смен статуса заявки — одна строка на каждый переход."""
+
+    __tablename__ = "request_status_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[int] = mapped_column(ForeignKey("requests.id"))
+    status: Mapped[str] = mapped_column(String(16))
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    changed_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class WorkerNotification(Base):
+    """Уведомления вахтовику (подтверждение/отклонение размещения, смена
+    статуса заявки, отмена записи на занятие) — отдельно от Notification
+    (та таблица для коменданта/руководителя по расселению)."""
+
+    __tablename__ = "worker_notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tabno: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(32))
+    text: Mapped[str] = mapped_column(Text)
+    payload: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON-строка
+    is_read: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
 class User(Base):
     """Один сервер на оба лагеря: у commandant/instructor/worker есть camp
     (запросы фильтруются по нему), у manager camp=None — видит оба лагеря."""

@@ -1,8 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.db import Base, engine
-from app.routers import allocation, approvals, auth, occupancy, sport
+from app.errors import ApiError
+from app.routers import admin, allocation, approvals, auth, notifications, occupancy, requests, sport
 
 app = FastAPI(title="Shift Happens API")
 
@@ -14,11 +16,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.exception_handler(ApiError)
+def handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
+    """Новые эндпоинты (заявки/уведомления/admin) отвечают ошибкой как
+    {"code": ..., "message": "..."} без обёртки "detail" — см. app/errors.py."""
+    return JSONResponse(status_code=exc.status_code, content=exc.detail)
+
+
 app.include_router(auth.router)
 app.include_router(allocation.router)
 app.include_router(approvals.router)
 app.include_router(occupancy.router)
 app.include_router(sport.router)
+app.include_router(requests.router)
+app.include_router(notifications.router)
+app.include_router(admin.router)
 
 
 @app.on_event("startup")
