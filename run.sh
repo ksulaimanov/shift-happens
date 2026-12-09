@@ -44,6 +44,15 @@ wait_http() { # url, секунды
 # --- проверки окружения ---
 command -v python3 >/dev/null || die "не найден python3. Установите Python 3.11+ и повторите запуск."
 command -v node >/dev/null && command -v npm >/dev/null || die "не найдены node/npm. Установите Node.js 20+ и повторите запуск."
+
+PY_VERSION="$(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null)"
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null \
+  || die "нужен Python 3.11 или новее, у вас обнаружен ${PY_VERSION:-неизвестно}. Обновите Python и запустите снова."
+
+NODE_VERSION="$(node --version 2>/dev/null | sed 's/^v//')"
+node -e 'process.exit(parseInt(process.versions.node.split(".")[0], 10) >= 20 ? 0 : 1)' 2>/dev/null \
+  || die "нужен Node.js 20 или новее, у вас обнаружен ${NODE_VERSION:-неизвестно}. Обновите Node.js и запустите снова."
+
 for p in "$BACKEND_PORT" "$FRONT_PORT"; do
   port_busy "$p" && die "порт $p уже занят. Остановите процесс (lsof -i :$p) или задайте другой: BACKEND_PORT=... FRONT_PORT=... ./run.sh"
 done
@@ -82,33 +91,105 @@ wait_http "http://127.0.0.1:$BACKEND_PORT/health" 30 || die "бэкенд не �
 
 # --- фронтенд ---
 cd "$ROOT/frontend" || die "нет каталога frontend."
-if [ ! -d node_modules ]; then
-  info "Устанавливаю npm-зависимости (нужен интернет)..."
-  npm install || warn "npm install завершился с ошибкой."
-  [ -d node_modules ] || die "node_modules не установлены. Подключитесь к интернету и повторите запуск."
-else
-  info "npm-зависимости уже установлены."
-fi
-info "Собираю фронт (npm run build)..."
-if ! npm run build >"$ROOT/frontend-build.log" 2>&1; then
-  if [ -d dist ]; then
-    warn "сборка фронта не удалась (frontend-build.log), использую предыдущую сборку dist."
-  else
-    tail -n 20 "$ROOT/frontend-build.log"
-    die "сборка фронта не удалась и готовой сборки dist нет."
-  fi
-fi
 
-info "Запускаю фронт на 0.0.0.0:$FRONT_PORT (лог: frontend.log)..."
-./node_modules/.bin/vite preview --host 0.0.0.0 --port "$FRONT_PORT" --strictPort >"$ROOT/frontend.log" 2>&1 &
-FRONT_PID=$!
+# Офлайн-путь: npm-зависимостей нет (например, принесли только папку dist без
+# интернета), но готовая сборка уже есть — раздаём её встроенным сервером
+# Python без Node вообще. Это запасной путь, основной — dev/build ниже.
+if [ ! -d node_modules ] && [ -f dist/index.html ]; then
+  info "node_modules нет, но frontend/dist уже собран — раздаю готовую сборку без npm (офлайн-режим)."
+  STATIC_SERVER_PY=$(cat <<'PYEOF'
+import http.server, socketserver, urllib.request, urllib.error, sys, os
+
+port = int(sys.argv[1])
+backend = sys.argv[2]
+os.chdir(sys.argv[3])
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def _proxy(self, method):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else None
+        req = urllib.request.Request(backend + self.path, data=body, method=method)
+        for h in ("Authorization", "Content-Type"):
+            if h in self.headers:
+                req.add_header(h, self.headers[h])
+        try:
+            resp = urllib.request.urlopen(req)
+            status = resp.status
+        except urllib.error.HTTPError as e:
+            resp = e
+            status = e.code
+        self.send_response(status)
+        for k, v in resp.headers.items():
+            if k.lower() not in ("transfer-encoding", "connection"):
+                self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(resp.read())
+
+    def do_GET(self):
+        if self.path.startswith("/api") or self.path.startswith("/auth"):
+            self._proxy("GET")
+        else:
+            super().do_GET()
+
+    def do_POST(self):
+        self._proxy("POST")
+
+    def do_DELETE(self):
+        self._proxy("DELETE")
+
+    def log_message(self, fmt, *args):
+        pass
+
+socketserver.TCPServer.allow_reuse_address = True
+with socketserver.TCPServer(("0.0.0.0", port), Handler) as httpd:
+    httpd.serve_forever()
+PYEOF
+)
+  info "Запускаю фронт на 0.0.0.0:$FRONT_PORT статическим сервером Python (лог: frontend.log)..."
+  python3 -c "$STATIC_SERVER_PY" "$FRONT_PORT" "http://127.0.0.1:$BACKEND_PORT" "$ROOT/frontend/dist" \
+    >"$ROOT/frontend.log" 2>&1 &
+  FRONT_PID=$!
+else
+  if [ ! -d node_modules ]; then
+    info "Устанавливаю npm-зависимости (нужен интернет)..."
+    npm install || warn "npm install завершился с ошибкой."
+    [ -d node_modules ] || die "node_modules не установлены. Подключитесь к интернету и повторите запуск."
+  else
+    info "npm-зависимости уже установлены."
+  fi
+  info "Собираю фронт (npm run build)..."
+  if ! npm run build >"$ROOT/frontend-build.log" 2>&1; then
+    if [ -d dist ]; then
+      warn "сборка фронта не удалась (frontend-build.log), использую предыдущую сборку dist."
+    else
+      tail -n 20 "$ROOT/frontend-build.log"
+      die "сборка фронта не удалась и готовой сборки dist нет."
+    fi
+  fi
+
+  info "Запускаю фронт на 0.0.0.0:$FRONT_PORT (лог: frontend.log)..."
+  ./node_modules/.bin/vite preview --host 0.0.0.0 --port "$FRONT_PORT" --strictPort >"$ROOT/frontend.log" 2>&1 &
+  FRONT_PID=$!
+fi
 wait_http "http://127.0.0.1:$FRONT_PORT/" 30 || die "фронт не запустился за 30 секунд, см. frontend.log"
 
 # --- адрес для телефонов ---
+# Исключаем docker/виртуальные интерфейсы (docker0, br-*, veth*, tun*, tap*, virbr*),
+# иначе на машине с Docker/VPN можно напечатать адрес из docker-сети вместо Wi-Fi.
 LAN_IP=""
 case "$(uname -s)" in
   Darwin) for i in en0 en1 en2; do LAN_IP="$(ipconfig getifaddr "$i" 2>/dev/null)"; [ -n "$LAN_IP" ] && break; done ;;
-  *) LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')" ;;
+  *)
+    if command -v ip >/dev/null 2>&1; then
+      LAN_IP="$(ip -4 -o addr show scope global up 2>/dev/null \
+        | awk '{print $2, $4}' \
+        | grep -Ev '^(docker[0-9]*|br-[0-9a-f]+|veth[0-9a-f]*|tun[0-9]*|tap[0-9]*|virbr[0-9]*) ' \
+        | awk '{print $2}' | cut -d/ -f1 | head -n1)"
+    fi
+    if [ -z "$LAN_IP" ]; then
+      LAN_IP="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -Ev '^(172\.(1[6-9]|2[0-9]|3[01])\.|127\.)' | head -n1)"
+    fi
+    ;;
 esac
 echo
 echo "Демо запущено."
