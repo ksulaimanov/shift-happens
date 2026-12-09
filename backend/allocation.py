@@ -412,6 +412,9 @@ def _find_p4_female_room_bed(
         beds = sorted(work.beds_in_room(room.room_id), key=lambda b: b.bed_id)
         if not beds:
             continue
+        # правило 2: смены в одной комнате не смешиваем, в том числе во временно женской комнате П4
+        if _room_shift_conflict(work, room.room_id, person.shift, person.check_in, person.check_out):
+            continue
         free_beds = [
             b for b in beds
             if b.bed_id not in excluded_bed_ids and _bed_available(work, b.bed_id, person.check_in, person.check_out)

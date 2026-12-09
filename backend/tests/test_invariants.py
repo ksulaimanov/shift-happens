@@ -40,9 +40,6 @@ def test_all_waves_have_no_violations(api, h):
         assert _checks(api, h["mgr"])["violations"] == [], path.name
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "allocation._find_p4_female_room_bed не проверяет смену комнаты: демо-файл после всех 16 волн кладёт "
-    "ночную и дневных женщин в одну временно женскую комнату П4 (правило 2). Убрать xfail после правки allocation.py"))
 def test_demo_after_all_waves_has_no_violations(api, h):
     for path in [*WAVES, DEMO]:
         _upload(api, h["c1"], path)
