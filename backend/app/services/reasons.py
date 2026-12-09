@@ -117,6 +117,8 @@ def worker_notification(kind: str, payload: str | None) -> dict:
         return _fields("stay_rejected_new_bed", {"bed_code": data["bed_code"]}) if data.get("bed_code") else _fields("stay_rejected_no_bed")
     if kind == "request_status_changed":
         return _fields("request_status_changed", {"request_id": data.get("request_id"), "status": data.get("status")})
+    if kind in ("room_repair", "room_returned"):
+        return _fields(kind, {"room_number": data.get("room_number"), "bed_code": data.get("bed_code")})
     if kind == "booking_cancelled":
         return _fields("booking_cancelled")
     return _fields(None)

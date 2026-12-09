@@ -40,6 +40,8 @@ class Room(Base):
     capacity: Mapped[int]
     female_floor: Mapped[bool] = mapped_column(default=False)
     status: Mapped[str] = mapped_column(String(16), default="работает")
+    # Заявка, по которой комнату поставили на ремонт (None — ремонт без заявки или комната работает).
+    repair_request_id: Mapped[int | None] = mapped_column(ForeignKey("requests.id"), nullable=True)
 
     building: Mapped["Building"] = relationship(back_populates="rooms")
     beds: Mapped[list["Bed"]] = relationship(back_populates="room")

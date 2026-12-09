@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 
 from app.db import Base, engine
 from app.errors import ApiError
-from app.routers import admin, allocation, approvals, auth, checks, notifications, occupancy, requests, sport
+from app.routers import admin, allocation, approvals, auth, checks, notifications, occupancy, requests, rooms, sport
 
 app = FastAPI(title="Shift Happens API")
 
@@ -33,6 +33,7 @@ app.include_router(requests.router)
 app.include_router(notifications.router)
 app.include_router(admin.router)
 app.include_router(checks.router)
+app.include_router(rooms.router)
 
 
 @app.on_event("startup")

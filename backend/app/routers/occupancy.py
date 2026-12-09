@@ -115,6 +115,7 @@ def get_occupancy(
                 "capacity": room.capacity,
                 "status": room.status,
                 "female_floor": room.female_floor,
+                "repair_request_id": room.repair_request_id,
                 "residents": residents,
             })
 

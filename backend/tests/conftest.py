@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.db import Base, get_db, make_engine
 from app.errors import ApiError
-from app.routers import admin, allocation, approvals, auth, checks, notifications, occupancy, requests
+from app.routers import admin, allocation, approvals, auth, checks, notifications, occupancy, requests, rooms
 from seed import DATA_DIR, seed_database
 
 
@@ -37,7 +37,7 @@ def api(db):
     def handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content=exc.detail)
 
-    for module in (auth, allocation, approvals, occupancy, requests, notifications, checks):
+    for module in (auth, allocation, approvals, occupancy, requests, notifications, checks, rooms):
         app.include_router(module.router)
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app) as test_client:

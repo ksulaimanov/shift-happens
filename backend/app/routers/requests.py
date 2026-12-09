@@ -18,7 +18,8 @@ from app.config import get_demo_today
 from app.db import get_db
 from app.dependencies import require_role
 from app.errors import ApiError
-from app.models import RequestStatusEvent, RequestTicket, Stay, User, WorkerNotification
+from app.models import Building, RequestStatusEvent, RequestTicket, Room, Stay, User, WorkerNotification
+from app.services.repair import put_room_on_repair
 
 router = APIRouter(prefix="/api", tags=["requests"])
 
@@ -241,3 +242,29 @@ def patch_request(
     db.commit()
     db.refresh(ticket)
     return _serialize(db, ticket)
+
+
+@router.post("/requests/{request_id}/room-repair")
+def room_repair(
+    request_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("commandant")),
+) -> dict:
+    ticket = db.get(RequestTicket, request_id)
+    if ticket is None:
+        raise ApiError(404, "NOT_FOUND", "Заявка не найдена")
+    if current_user.camp and ticket.camp != current_user.camp:
+        raise ApiError(403, "FOREIGN_CAMP", "Заявка относится к другому лагерю")
+    room = db.query(Room).filter(Room.room_number == ticket.room).first()
+    if room is None:
+        raise ApiError(404, "NOT_FOUND", "Комната заявки не найдена")
+    if room.status == "на ремонте":
+        raise ApiError(409, "ROOM_ALREADY_ON_REPAIR", "Комната уже на ремонте")
+
+    result = put_room_on_repair(db, room, db.get(Building, room.building_id).camp, request_id=ticket.id)
+    db.add(RequestStatusEvent(
+        request_id=ticket.id, status=ticket.status, comment="Комната поставлена на ремонт", changed_by=current_user.tabno,
+    ))
+    db.commit()
+    db.refresh(ticket)
+    return {"request": _serialize(db, ticket), "room_number": room.room_number, "room_status": room.status, **result}
