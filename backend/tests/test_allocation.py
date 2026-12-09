@@ -9,9 +9,12 @@ from allocation import (
     Room,
     State,
     Stay,
+    active_occupancy_count,
     allocate,
     apply_assignments,
+    execute_return,
     plan_returns,
+    reassign_after_rejection,
 )
 
 CAMP_P = "Пионерский лагерь"
@@ -243,8 +246,10 @@ def test_reserve_needs_approval_in_p1_when_own_corpus_and_p4_full():
     assert assignments[0].bed_id == "П1-1-1"
     assert assignments[0].assignment_type == "needs_approval"
     assert assignments[0].temp_reason is None
+    assert assignments[0].approval_status == "pending_commandant"
     assert notifications[0].code == "needs_approval_p1"
-    assert "руководителя" in notifications[0].message
+    assert notifications[0].role == "manager"
+    assert "коменданта" in notifications[0].message
 
 
 def test_female_floor_never_used_as_reserve_for_men():
@@ -456,6 +461,183 @@ def test_2700_cross_building_reserve_when_flag_enabled(monkeypatch):
 
     assert not unplaced
     assert assignments[0].bed_id == "Л2-1-1"
+
+
+# ---------------------------------------------------------------------------
+# Подтверждение комендантом, отказ -> новое предложение, резерв П4 для
+# женщин, возврат после ремонта требует подтверждения
+# ---------------------------------------------------------------------------
+
+
+def test_permanent_assignment_is_approved_immediately():
+    s = state(rooms=[room("К1")], beds=[bed("К1-1", "К1", primary="1001", partner="1002")])
+
+    assignments, _, _ = allocate([person("1001")], [], s)
+
+    assert assignments[0].approval_status == "approved"
+
+
+def test_temporary_assignment_is_pending_commandant():
+    s = state(rooms=[room("П4-1", corpus="П4")], beds=[bed("П4-1-1", "П4-1", corpus="П4")])
+    new_hire = person("2019", is_new=True)
+
+    assignments, _, _ = allocate([new_hire], [], s)
+
+    assert assignments[0].assignment_type == "temporary"
+    assert assignments[0].approval_status == "pending_commandant"
+
+
+def test_pending_does_not_count_as_housed_but_reserves_bed():
+    s = state(rooms=[room("П4-1", corpus="П4")], beds=[bed("П4-1-1", "П4-1", corpus="П4")])
+    new_hire = person("2019", is_new=True)
+
+    assignments, _, _ = allocate([new_hire], [], s)
+    apply_assignments(s, [], assignments)
+
+    assert active_occupancy_count(s) == 0
+
+    second_hire = person("2020", is_new=True)
+    assignments2, unplaced2, _ = allocate([second_hire], [], s)
+
+    assert not assignments2
+    assert unplaced2[0].tabno == "2020"
+
+
+def test_rejection_triggers_new_proposal_excluding_rejected_bed():
+    s = state(
+        rooms=[room("П4-1", corpus="П4"), room("П4-2", corpus="П4")],
+        beds=[bed("П4-1-1", "П4-1", corpus="П4"), bed("П4-2-1", "П4-2", corpus="П4")],
+    )
+    new_hire = person("2019", is_new=True)
+
+    assignments, _, _ = allocate([new_hire], [], s)
+    apply_assignments(s, [], assignments)
+    rejected_bed_id = assignments[0].bed_id
+
+    new_assignment, unplaced, _ = reassign_after_rejection(s, rejected_bed_id, "2019")
+
+    assert unplaced is None
+    assert new_assignment.bed_id != rejected_bed_id
+    assert new_assignment.bed_id in ("П4-1-1", "П4-2-1")
+    assert new_assignment.approval_status == "pending_commandant"
+    assert s.occupancy[rejected_bed_id] == []
+    assert any(st.tabno == "2019" for st in s.occupancy[new_assignment.bed_id])
+
+
+def test_rejection_with_no_alternative_left_is_unplaced():
+    s = state(rooms=[room("П4-1", corpus="П4")], beds=[bed("П4-1-1", "П4-1", corpus="П4")])
+    new_hire = person("2019", is_new=True)
+
+    assignments, _, _ = allocate([new_hire], [], s)
+    apply_assignments(s, [], assignments)
+    rejected_bed_id = assignments[0].bed_id
+
+    new_assignment, unplaced, _ = reassign_after_rejection(s, rejected_bed_id, "2019")
+
+    assert new_assignment is None
+    assert unplaced.tabno == "2019"
+    assert s.occupancy[rejected_bed_id] == []
+
+
+def test_rejection_of_repair_placement_keeps_home_bed_reference():
+    s = state(
+        rooms=[room("К1", status="на ремонте"), room("П4-1", corpus="П4"), room("П4-2", corpus="П4")],
+        beds=[
+            bed("К1-1", "К1", primary="1001", partner="1002"),
+            bed("П4-1-1", "П4-1", corpus="П4"),
+            bed("П4-2-1", "П4-2", corpus="П4"),
+        ],
+    )
+    assignments, _, _ = allocate([person("1001")], [], s)
+    apply_assignments(s, [], assignments)
+    first_bed_id = assignments[0].bed_id
+    assert assignments[0].temp_reason == "repair"
+    assert assignments[0].home_bed_id == "К1-1"
+
+    new_assignment, unplaced, _ = reassign_after_rejection(s, first_bed_id, "1001")
+
+    assert unplaced is None
+    assert new_assignment.temp_reason == "repair"
+    assert new_assignment.home_bed_id == "К1-1"
+    assert new_assignment.bed_id != first_bed_id
+
+
+def test_female_floor_full_overflows_to_empty_p4_room_and_blocks_men():
+    s = state(
+        rooms=[room("П3-1", corpus="П3", female_floor=True), room("П4-1", corpus="П4", capacity=2)],
+        beds=[
+            bed("П3-1-1", "П3-1", corpus="П3"),
+            bed("П4-1-1", "П4-1", corpus="П4"),
+            bed("П4-1-2", "П4-1", corpus="П4"),
+        ],
+        occupancy={"П3-1-1": [stay("3000", gender="Ж")]},
+    )
+    woman = person("3001", gender="Ж")
+
+    assignments, unplaced, notifications = allocate([woman], [], s)
+
+    assert not unplaced
+    assert assignments[0].bed_id == "П4-1-1"
+    assert assignments[0].room_id == "П4-1"
+    assert assignments[0].assignment_type == "temporary"
+    assert assignments[0].temp_reason == "female_floor_full"
+    assert assignments[0].approval_status == "pending_commandant"
+    assert notifications[0].code == "female_floor_full_p4"
+    apply_assignments(s, [], assignments)
+
+    man = person("1010", gender="М")
+    man_assignments, man_unplaced, _ = allocate([man], [], s)
+
+    assert not man_assignments
+    assert man_unplaced[0].tabno == "1010"
+    assert "П4-1-2" not in [a.bed_id for a in man_assignments]
+
+
+def test_female_floor_full_unplaced_when_no_empty_p4_room():
+    s = state(
+        rooms=[room("П3-1", corpus="П3", female_floor=True), room("П4-1", corpus="П4")],
+        beds=[bed("П3-1-1", "П3-1", corpus="П3"), bed("П4-1-1", "П4-1", corpus="П4")],
+        occupancy={
+            "П3-1-1": [stay("3000", gender="Ж")],
+            "П4-1-1": [stay("1010", gender="М")],
+        },
+    )
+    woman = person("3001", gender="Ж")
+
+    _, unplaced, notifications = allocate([woman], [], s)
+
+    assert unplaced[0].code == "female_floor_full"
+    assert "П4" in unplaced[0].reason
+    assert notifications[0].code == "female_floor_full"
+
+
+def test_return_after_repair_requires_confirmation():
+    s = state(
+        rooms=[room("К1", status="на ремонте"), room("П4-1", corpus="П4")],
+        beds=[bed("К1-1", "К1", primary="1001", partner="1002"), bed("П4-1-1", "П4-1", corpus="П4")],
+    )
+    assignments, _, _ = allocate([person("1001")], [], s)
+    apply_assignments(s, [], assignments)
+
+    repaired = s.rooms["К1"]
+    s.rooms["К1"] = Room(
+        room_id=repaired.room_id, corpus=repaired.corpus, camp=repaired.camp,
+        floor=repaired.floor, capacity=repaired.capacity, female_floor=repaired.female_floor,
+        status="работает",
+    )
+
+    plans = plan_returns(s)
+    assert len(plans) == 1
+
+    returned = execute_return(s, plans[0])
+
+    assert returned.bed_id == "К1-1"
+    assert returned.assignment_type == "permanent"
+    assert returned.approval_status == "pending_commandant"
+    assert s.occupancy["П4-1-1"] == []
+    assert any(st.tabno == "1001" and st.approval_status == "pending_commandant" for st in s.occupancy["К1-1"])
+    assert active_occupancy_count(s) == 0
+    assert plan_returns(s) == []
 
 
 @pytest.mark.slow

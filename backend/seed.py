@@ -39,13 +39,20 @@ from app.models import (
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "source"
 
-# (таб. №, PIN, роль, ФИО) — вход в систему по таб. № + PIN.
+CAMP_PIONEER = "Пионерский лагерь"
+CAMP_2700 = "Лагерь 2700"
+
+# (таб. №, PIN, роль, ФИО, лагерь) — вход в систему по таб. № + PIN.
+# Один сервер на оба лагеря: у worker/commandant/instructor есть camp (запросы
+# фильтруются по нему), у manager camp=None — видит оба лагеря.
 TEST_USERS = [
-    ("1001", "1234", "worker", "Бакиев Кубан"),
-    ("9001", "2345", "commandant", "Нурланов Эрлан (комендант)"),
-    ("9002", "3456", "foreman", "Сыдыкова Жаркын (мастер смены)"),
-    ("9003", "4567", "instructor", "Осмонов Медер (инструктор)"),
-    ("9004", "5678", "manager", "Асанов Бакыт (руководитель)"),
+    ("1001", "1234", "worker", "Бакиев Кубан", CAMP_PIONEER),
+    ("9001", "2345", "commandant", "Нурланов Эрлан (комендант Пионерского лагеря)", CAMP_PIONEER),
+    ("9005", "2346", "commandant", "Жумабекова Айгуль (комендант Лагеря 2700)", CAMP_2700),
+    ("9002", "3456", "foreman", "Сыдыкова Жаркын (мастер смены)", CAMP_PIONEER),
+    ("9003", "4567", "instructor", "Осмонов Медер (инструктор, Пионерский лагерь)", CAMP_PIONEER),
+    ("9006", "4568", "instructor", "Исаев Нурлан (инструктор, Лагерь 2700)", CAMP_2700),
+    ("9004", "5678", "manager", "Асанов Бакыт (руководитель, оба лагеря)", None),
 ]
 
 
@@ -160,6 +167,7 @@ def _seed_initial_stays(session: Session, state: alloc.State, beds: dict[str, Be
                 department=stay.department, position=stay.position, shift=stay.shift,
                 kind=stay.kind, check_in=stay.check_in, check_out=stay.check_out,
                 placement_type=stay.assignment_type, temp_reason=stay.temp_reason,
+                approval_status=stay.approval_status,
                 employee_id=emp.id if emp else None, guest_id=guest.id if guest else None,
                 allocation_run_id=seed_run.id,
             ))
@@ -190,8 +198,8 @@ def _seed_sport(session: Session, data_dir: Path) -> None:
 def _seed_users(session: Session) -> None:
     if session.query(User).count() > 0:
         return
-    for tabno, pin, role, fio in TEST_USERS:
-        session.add(User(tabno=tabno, pin_hash=_hash_pin(pin), role=role, fio=fio))
+    for tabno, pin, role, fio, camp in TEST_USERS:
+        session.add(User(tabno=tabno, pin_hash=_hash_pin(pin), role=role, fio=fio, camp=camp))
     session.flush()
 
 

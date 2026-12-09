@@ -23,6 +23,7 @@ class LoginResponse(BaseModel):
     tabno: str
     fio: str
     role: str
+    camp: str | None  # None только у manager — видит оба лагеря
 
 
 def _hash_pin(pin: str) -> str:
@@ -34,4 +35,4 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
     user = db.query(User).filter(User.tabno == payload.tabno).first()
     if user is None or user.pin_hash != _hash_pin(payload.pin):
         raise HTTPException(status_code=401, detail="Неверный табельный номер или PIN")
-    return LoginResponse(tabno=user.tabno, fio=user.fio, role=user.role)
+    return LoginResponse(tabno=user.tabno, fio=user.fio, role=user.role, camp=user.camp)

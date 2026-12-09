@@ -107,8 +107,10 @@ def print_summary(reports: list[WaveReport]) -> None:
     print(f"  temporary (временно):       {type_totals.get('temporary', 0)}")
     for reason, count in temp_reason_totals.most_common():
         print(f"      {reason:<15} {count}")
-    print(f"  needs_approval (на утверждение руководителя): {type_totals.get('needs_approval', 0)}")
+    print(f"  needs_approval (резерв П1, вне профиля подразделения): {type_totals.get('needs_approval', 0)}")
     print(f"  unplaced (не хватило места): {total_unplaced}")
+    pending = type_totals.get('temporary', 0) + type_totals.get('needs_approval', 0)
+    print(f"  из них ожидают подтверждения коменданта (pending_commandant): {pending}")
     if unplaced_reason_totals:
         print()
         print("Причины нехватки мест:")

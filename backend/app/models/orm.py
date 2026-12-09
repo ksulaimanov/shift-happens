@@ -113,6 +113,10 @@ class Stay(Base):
     placement_type: Mapped[str] = mapped_column(String(16), default="permanent")
     temp_reason: Mapped[str | None] = mapped_column(String(16), nullable=True)
     home_bed_id: Mapped[int | None] = mapped_column(ForeignKey("beds.id"), nullable=True)
+    # approved | pending_commandant | rejected — подтверждает комендант, не руководитель.
+    approval_status: Mapped[str] = mapped_column(String(20), default="approved")
+    approved_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), nullable=True)
     guest_id: Mapped[int | None] = mapped_column(ForeignKey("guests.id"), nullable=True)
     allocation_run_id: Mapped[int | None] = mapped_column(ForeignKey("allocation_runs.id"), nullable=True)
@@ -188,6 +192,9 @@ class Booking(Base):
 
 
 class User(Base):
+    """Один сервер на оба лагеря: у commandant/instructor/worker есть camp
+    (запросы фильтруются по нему), у manager camp=None — видит оба лагеря."""
+
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -195,4 +202,5 @@ class User(Base):
     pin_hash: Mapped[str] = mapped_column(String(64))
     role: Mapped[str] = mapped_column(String(16))  # worker | commandant | foreman | instructor | manager
     fio: Mapped[str] = mapped_column(String(128))
+    camp: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))

@@ -8,6 +8,15 @@
 помощников — только данные в памяти, поэтому результат всегда
 детерминирован и легко покрывается тестами.
 
+Жёсткие правила (свой лагерь; не смешивать смены в комнате; не занимать
+койку на пересекающиеся даты; женщины — только женский этаж, мужчины — не
+на женский этаж; комната на ремонте не используется; нехватка мест
+показывается, а не угадывается) реализованы в _bed_eligible() и не
+менялись при добавлении workflow подтверждения комендантом — только
+добавлена одна дополнительная проверка (_room_opposite_gender_conflict),
+которая этим же шести правилам не противоречит, а усиливает правило 4 для
+новой ситуации: временно женской комнаты в резервном корпусе П4.
+
 Загрузка CSV/Excel в конце файла — это уже не "чистая" часть, она отдельно
 собирает State и списки Person из файлов в data/source.
 """
@@ -71,8 +80,9 @@ class Stay:
     check_out: date
     kind: str = "Сотрудник"  # "Сотрудник" | "Гость"
     assignment_type: str = "permanent"  # "permanent" | "temporary" | "needs_approval"
-    temp_reason: str | None = None  # "repair" | "new_employee" | "overflow"
+    temp_reason: str | None = None  # "repair" | "new_employee" | "overflow" | "female_floor_full"
     home_bed_id: str | None = None
+    approval_status: str = "approved"  # "approved" | "pending_commandant" | "rejected"
 
     def overlaps(self, check_in: date, check_out: date) -> bool:
         return self.check_in <= check_out and check_in <= self.check_out
@@ -163,6 +173,7 @@ class Assignment:
     temp_reason: str | None
     home_bed_id: str | None
     reason: str
+    approval_status: str  # "approved" | "pending_commandant"
 
 
 @dataclass
@@ -192,6 +203,12 @@ class ReturnPlan:
     reason: str
 
 
+def _approval_status_for(assignment_type: str) -> str:
+    """Подтверждение комендантом (не руководителя — см. notifications ниже):
+    всё, что не "permanent", сохраняется как ожидающее решения."""
+    return "approved" if assignment_type == "permanent" else "pending_commandant"
+
+
 # ---------------------------------------------------------------------------
 # Мягкие правила: предпочтение по корпусу
 # ---------------------------------------------------------------------------
@@ -213,7 +230,9 @@ def _preferred_corpus(person: Person, category: str | None) -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Жёсткие правила
+# Жёсткие правила (не менялись; _room_opposite_gender_conflict — не замена
+# _gender_ok, а дополнительная проверка для комнат П4, которые уже заняты
+# женщиной по резерву из пункта "женский этаж П3 полон")
 # ---------------------------------------------------------------------------
 
 
@@ -235,12 +254,29 @@ def _room_shift_conflict(work: State, room_id: str, shift: str, check_in: date, 
     return False
 
 
+def _room_opposite_gender_conflict(work: State, room_id: str, gender: str, check_in: date, check_out: date) -> bool:
+    """В комнате уже живёт человек другого пола на пересекающиеся даты.
+
+    Для комнат с female_floor это и так покрыто _gender_ok. Нужна она для
+    временно женских комнат П4 (резерв, когда женский этаж П3 полон) —
+    там female_floor статически = False, но мужчину туда подселять нельзя,
+    пока там живёт женщина."""
+    opposite = "М" if gender == "Ж" else "Ж"
+    for bed in work.beds_in_room(room_id):
+        for stay in work.stays_in(bed.bed_id):
+            if stay.gender == opposite and stay.overlaps(check_in, check_out):
+                return True
+    return False
+
+
 def _bed_eligible(work: State, bed: Bed, room: Room, person: Person) -> bool:
     if not room.is_usable:
         return False
     if bed.camp != person.camp:
         return False
     if not _gender_ok(room, person.gender):
+        return False
+    if _room_opposite_gender_conflict(work, room.room_id, person.gender, person.check_in, person.check_out):
         return False
     if not _bed_available(work, bed.bed_id, person.check_in, person.check_out):
         return False
@@ -249,9 +285,11 @@ def _bed_eligible(work: State, bed: Bed, room: Room, person: Person) -> bool:
     return True
 
 
-def _eligible_beds(work: State, person: Person) -> list[Bed]:
+def _eligible_beds(work: State, person: Person, excluded_bed_ids: frozenset[str] = frozenset()) -> list[Bed]:
     candidates = []
     for bed in work.beds.values():
+        if bed.bed_id in excluded_bed_ids:
+            continue
         room = work.rooms[bed.room_id]
         if _bed_eligible(work, bed, room, person):
             candidates.append(bed)
@@ -302,11 +340,13 @@ def _explain_choice(work: State, bed: Bed, person: Person, category: str | None,
     return "; ".join(bits)
 
 
-def _find_colleague_room_bed(work: State, person: Person, category: str | None) -> Bed | None:
+def _find_colleague_room_bed(
+    work: State, person: Person, category: str | None, excluded_bed_ids: frozenset[str] = frozenset(),
+) -> Bed | None:
     """Для нового сотрудника: свободная койка в комнате той же смены, где уже
     живут люди того же подразделения и должности."""
     candidates = []
-    for bed in _eligible_beds(work, person):
+    for bed in _eligible_beds(work, person, excluded_bed_ids):
         for roommate_bed in work.beds_in_room(bed.room_id):
             for stay in work.stays_in(roommate_bed.bed_id):
                 if (
@@ -325,22 +365,62 @@ def _find_colleague_room_bed(work: State, person: Person, category: str | None) 
     return _pick_best_bed(work, candidates, person, category)
 
 
-def _find_corpus_bed(work: State, person: Person, category: str | None, corpus: str) -> Bed | None:
-    candidates = [b for b in _eligible_beds(work, person) if b.corpus == corpus]
+def _find_corpus_bed(
+    work: State, person: Person, category: str | None, corpus: str,
+    excluded_bed_ids: frozenset[str] = frozenset(),
+) -> Bed | None:
+    candidates = [b for b in _eligible_beds(work, person, excluded_bed_ids) if b.corpus == corpus]
     if not candidates:
         return None
     return _pick_best_bed(work, candidates, person, category)
 
 
-def _search_2700(work: State, person: Person, category: str | None) -> Bed | None:
+def _search_2700(
+    work: State, person: Person, category: str | None, excluded_bed_ids: frozenset[str] = frozenset(),
+) -> Bed | None:
     own_building = "Л1" if person.shift == "Дневная" else "Л2"
-    bed = _find_corpus_bed(work, person, category, own_building)
+    bed = _find_corpus_bed(work, person, category, own_building, excluded_bed_ids)
     if bed is not None:
         return bed
     if ALLOW_CROSS_BUILDING_2700:
         other_building = "Л2" if own_building == "Л1" else "Л1"
-        return _find_corpus_bed(work, person, category, other_building)
+        return _find_corpus_bed(work, person, category, other_building, excluded_bed_ids)
     return None
+
+
+def _find_p4_female_room_bed(
+    work: State, person: Person, excluded_bed_ids: frozenset[str] = frozenset(),
+) -> Bed | None:
+    """Резерв для женщин, когда женский этаж П3 полон: сначала свободная
+    койка в уже помеченной женской комнате П4 (туда уже заселили женщину по
+    этому же резерву), иначе любая полностью пустая комната П4 — она
+    становится женской на время проживания (см. _room_opposite_gender_conflict,
+    которая не даст подселить туда мужчину, пока там живёт женщина)."""
+    rooms = sorted(
+        (r for r in work.rooms.values() if r.corpus == "П4" and r.camp == person.camp and r.is_usable),
+        key=lambda r: r.room_id,
+    )
+    marked_candidate: Bed | None = None
+    empty_candidate: Bed | None = None
+    for room in rooms:
+        beds = sorted(work.beds_in_room(room.room_id), key=lambda b: b.bed_id)
+        if not beds:
+            continue
+        free_beds = [
+            b for b in beds
+            if b.bed_id not in excluded_bed_ids and _bed_available(work, b.bed_id, person.check_in, person.check_out)
+        ]
+        if not free_beds:
+            continue
+        has_female_resident = _room_opposite_gender_conflict(
+            work, room.room_id, "М", person.check_in, person.check_out,
+        )
+        if has_female_resident:
+            if marked_candidate is None:
+                marked_candidate = free_beds[0]
+        elif len(free_beds) == len(beds) and empty_candidate is None:
+            empty_candidate = free_beds[0]
+    return marked_candidate or empty_candidate
 
 
 # ---------------------------------------------------------------------------
@@ -367,6 +447,172 @@ def _shortage_reason(person: Person) -> str:
 
 def _build_unplaced(person: Person, code: str, reason: str | None = None) -> Unplaced:
     return Unplaced(tabno=person.tabno, fio=person.fio, code=code, reason=reason or _shortage_reason(person))
+
+
+# ---------------------------------------------------------------------------
+# Подбор места без закреплённой/временно закреплённой койки
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _PlacementResult:
+    bed: Bed | None
+    assignment_type: str | None = None
+    temp_reason: str | None = None
+    home_bed_id: str | None = None
+    reason: str = ""
+    notification: Notification | None = None
+    unplaced_code: str | None = None
+    unplaced_reason: str | None = None
+
+
+def _place_without_home(
+    work: State, person: Person, category: str | None, excluded_bed_ids: frozenset[str] = frozenset(),
+) -> _PlacementResult:
+    """Подбор места для человека без пригодной закреплённой койки — общая
+    логика и для allocate(), и для повторного подбора после отказа
+    коменданта (reassign_after_rejection)."""
+
+    if person.is_new:
+        colleague_bed = _find_colleague_room_bed(work, person, category, excluded_bed_ids)
+        if colleague_bed is not None:
+            return _PlacementResult(
+                bed=colleague_bed, assignment_type="temporary", temp_reason="new_employee",
+                reason=_explain_choice(work, colleague_bed, person, category,
+                                        "новый сотрудник, подселён к коллегам по подразделению и должности"),
+            )
+
+    if person.camp == CAMP_2700:
+        bed = _search_2700(work, person, category, excluded_bed_ids)
+        if bed is not None:
+            return _PlacementResult(bed=bed, assignment_type="permanent",
+                                     reason=_explain_choice(work, bed, person, category))
+        return _PlacementResult(
+            bed=None, unplaced_code="NO_BED_IN_CAMP", unplaced_reason=_shortage_reason(person),
+            notification=Notification(
+                role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP",
+                message=(
+                    f"В Лагере 2700 нет свободных мест для {_SHIFT_GENITIVE.get(person.shift, person.shift)} "
+                    f"смены: сотруднику {person.fio} (таб. № {person.tabno}) не нашлось койки."
+                ),
+            ),
+        )
+
+    if person.gender == "Ж":
+        candidates = _eligible_beds(work, person, excluded_bed_ids)
+        if candidates:
+            bed = _pick_best_bed(work, candidates, person, category)
+            return _PlacementResult(bed=bed, assignment_type="permanent",
+                                     reason=_explain_choice(work, bed, person, category))
+        p4_bed = _find_p4_female_room_bed(work, person, excluded_bed_ids)
+        if p4_bed is not None:
+            return _PlacementResult(
+                bed=p4_bed, assignment_type="temporary", temp_reason="female_floor_full",
+                reason=(
+                    f"женский этаж П3 полон, временно комната {p4_bed.room_id} в П4 "
+                    "(на время проживания помечена женской)"
+                ),
+                notification=Notification(
+                    role="manager", tabno=person.tabno, fio=person.fio, code="female_floor_full_p4",
+                    message=(
+                        f"Женский этаж П3 полон: сотрудница {person.fio} (таб. № {person.tabno}) временно "
+                        f"размещена в комнате {p4_bed.room_id} корпуса П4 — на время её проживания комната "
+                        "закрыта для мужчин."
+                    ),
+                    bed_id=p4_bed.bed_id,
+                ),
+            )
+        return _PlacementResult(
+            bed=None, unplaced_code="female_floor_full",
+            unplaced_reason="нет свободных мест на женском этаже П3 и пустых комнат в П4",
+            notification=Notification(
+                role="manager", tabno=person.tabno, fio=person.fio, code="female_floor_full",
+                message=(
+                    f"На женском этаже П3 и в резерве П4 не осталось мест: сотруднице {person.fio} "
+                    f"(таб. № {person.tabno}) не нашлось койки."
+                ),
+            ),
+        )
+
+    if person.is_new:
+        p4_bed = _find_corpus_bed(work, person, category, "П4", excluded_bed_ids)
+        if p4_bed is not None:
+            return _PlacementResult(
+                bed=p4_bed, assignment_type="temporary", temp_reason="new_employee",
+                reason=_explain_choice(work, p4_bed, person, category,
+                                        "новый сотрудник, свободных коллегских комнат нет, временно в П4"),
+            )
+        return _PlacementResult(
+            bed=None, unplaced_code="NO_BED_IN_CAMP",
+            unplaced_reason="новый сотрудник: нет свободных мест ни у коллег, ни в резервном корпусе П4",
+            notification=Notification(
+                role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP",
+                message=(
+                    f"Новому сотруднику {person.fio} (таб. № {person.tabno}, {person.department}) не нашлось "
+                    "места ни у коллег, ни в резервном корпусе П4."
+                ),
+            ),
+        )
+
+    preferred = _preferred_corpus(person, category)
+
+    own_bed = _find_corpus_bed(work, person, category, preferred, excluded_bed_ids) if preferred else None
+    if own_bed is not None:
+        return _PlacementResult(bed=own_bed, assignment_type="permanent",
+                                 reason=_explain_choice(work, own_bed, person, category))
+
+    p4_bed = _find_corpus_bed(work, person, category, "П4", excluded_bed_ids)
+    if p4_bed is not None:
+        return _PlacementResult(
+            bed=p4_bed, assignment_type="temporary", temp_reason="overflow",
+            reason=_explain_choice(
+                work, p4_bed, person, category,
+                f"в профильном корпусе {preferred or 'подразделения'} нет мест, временно в П4",
+            ),
+            notification=Notification(
+                role="manager", tabno=person.tabno, fio=person.fio, code="overflow_p4",
+                message=(
+                    f"{person.fio} (таб. № {person.tabno}, {person.department}) временно размещён "
+                    f"в резервном корпусе П4 — в корпусе {preferred or 'подразделения'} нет свободных мест. "
+                    f"Предложенная койка: {p4_bed.bed_id}."
+                ),
+                bed_id=p4_bed.bed_id,
+            ),
+        )
+
+    if preferred != "П1":
+        p1_bed = _find_corpus_bed(work, person, category, "П1", excluded_bed_ids)
+        if p1_bed is not None:
+            return _PlacementResult(
+                bed=p1_bed, assignment_type="needs_approval",
+                reason=_explain_choice(
+                    work, p1_bed, person, category,
+                    f"свободных мест нет ни в корпусе {preferred or 'подразделения'}, ни в П4, предложен П1",
+                ),
+                notification=Notification(
+                    role="manager", tabno=person.tabno, fio=person.fio, code="needs_approval_p1",
+                    message=(
+                        f"{person.fio} (таб. № {person.tabno}, {person.department}) направлен в резерв П1 "
+                        f"(вне профиля подразделения) — свободных мест нет ни в корпусе "
+                        f"{preferred or 'подразделения'}, ни в П4. Ожидает подтверждения коменданта."
+                    ),
+                    bed_id=p1_bed.bed_id,
+                ),
+            )
+
+    return _PlacementResult(
+        bed=None, unplaced_code="NO_BED_IN_CAMP",
+        unplaced_reason=(
+            f"свободных мест не осталось ни в корпусе {preferred or 'подразделения'}, ни в резерве (П4, П1)"
+        ),
+        notification=Notification(
+            role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP",
+            message=(
+                f"Свободных мест не осталось ни в корпусе {preferred or 'подразделения'}, ни в резерве "
+                f"(П4, П1): сотруднику {person.fio} (таб. № {person.tabno}) не нашлось койки."
+            ),
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -406,11 +652,13 @@ def allocate(
 
     def do_assign(person: Person, bed: Bed, assignment_type: str, temp_reason: str | None,
                   home_bed_id: str | None, reason: str) -> None:
+        approval_status = _approval_status_for(assignment_type)
         stay = Stay(
             tabno=person.tabno, fio=person.fio, gender=person.gender,
             department=person.department, position=person.position, shift=person.shift,
             check_in=person.check_in, check_out=person.check_out,
             assignment_type=assignment_type, temp_reason=temp_reason, home_bed_id=home_bed_id,
+            approval_status=approval_status,
         )
         work.occupancy.setdefault(bed.bed_id, []).append(stay)
         assignments.append(Assignment(
@@ -419,7 +667,7 @@ def allocate(
             bed_id=bed.bed_id, room_id=bed.room_id, corpus=bed.corpus, camp=bed.camp,
             check_in=person.check_in, check_out=person.check_out,
             assignment_type=assignment_type, temp_reason=temp_reason, home_bed_id=home_bed_id,
-            reason=reason,
+            reason=reason, approval_status=approval_status,
         ))
 
     for person in ordered:
@@ -460,130 +708,18 @@ def allocate(
         if placed:
             continue
 
-        if home_bed is None and person.is_new:
-            colleague_bed = _find_colleague_room_bed(work, person, category)
-            if colleague_bed is not None:
-                do_assign(
-                    person, colleague_bed, "temporary", "new_employee", None,
-                    _explain_choice(work, colleague_bed, person, category,
-                                     "новый сотрудник, подселён к коллегам по подразделению и должности"),
-                )
-                continue
+        employee_category = category
+        result = _place_without_home(work, person, employee_category)
 
-        if person.camp == CAMP_2700:
-            bed = _search_2700(work, person, category)
-            if bed is not None:
-                do_assign(person, bed, "permanent", None, None,
-                          _explain_choice(work, bed, person, category))
-            else:
-                reason = _shortage_reason(person)
-                unplaced.append(_build_unplaced(person, "NO_BED_IN_CAMP", reason))
-                notifications.append(Notification(
-                    role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP",
-                    message=(
-                        f"В Лагере 2700 нет свободных мест для {_SHIFT_GENITIVE.get(person.shift, person.shift)} "
-                        f"смены: сотруднику {person.fio} (таб. № {person.tabno}) не нашлось койки."
-                    ),
-                ))
-            continue
-
-        # Пионерский лагерь, без закреплённого/временного дома
-        if person.gender == "Ж":
-            candidates = _eligible_beds(work, person)
-            if candidates:
-                bed = _pick_best_bed(work, candidates, person, category)
-                do_assign(person, bed, "permanent", None, None,
-                          _explain_choice(work, bed, person, category))
-            else:
-                unplaced.append(_build_unplaced(
-                    person, "female_floor_full", "нет свободных мест на женском этаже П3",
-                ))
-                notifications.append(Notification(
-                    role="manager", tabno=person.tabno, fio=person.fio, code="female_floor_full",
-                    message=(
-                        f"На женском этаже П3 не осталось свободных мест: сотруднице {person.fio} "
-                        f"(таб. № {person.tabno}) не нашлось койки."
-                    ),
-                ))
-            continue
-
-        if person.is_new:
-            # Новый сотрудник без коллег в комнате: временно в П4, без уведомления
-            # руководителю — это обычный, ожидаемый сценарий (пункт 4), а не
-            # сигнал о нехватке мест в профильном корпусе (пункт 2).
-            p4_bed = _find_corpus_bed(work, person, category, "П4")
-            if p4_bed is not None:
-                do_assign(person, p4_bed, "temporary", "new_employee", None,
-                          _explain_choice(work, p4_bed, person, category,
-                                           "новый сотрудник, свободных коллегских комнат нет, временно в П4"))
-            else:
-                unplaced.append(_build_unplaced(
-                    person, "NO_BED_IN_CAMP",
-                    "новый сотрудник: нет свободных мест ни у коллег, ни в резервном корпусе П4",
-                ))
-            continue
-
-        preferred = _preferred_corpus(person, category)
-
-        own_bed = _find_corpus_bed(work, person, category, preferred) if preferred else None
-        if own_bed is not None:
-            do_assign(person, own_bed, "permanent", None, None,
-                      _explain_choice(work, own_bed, person, category))
-            continue
-
-        p4_bed = _find_corpus_bed(work, person, category, "П4")
-        if p4_bed is not None:
-            do_assign(
-                person, p4_bed, "temporary", "overflow", None,
-                _explain_choice(
-                    work, p4_bed, person, category,
-                    f"в профильном корпусе {preferred or 'подразделения'} нет мест, временно в П4",
-                ),
-            )
-            notifications.append(Notification(
-                role="manager", tabno=person.tabno, fio=person.fio, code="overflow_p4",
-                message=(
-                    f"{person.fio} (таб. № {person.tabno}, {person.department}) временно размещён "
-                    f"в резервном корпусе П4 — в корпусе {preferred or 'подразделения'} нет свободных мест. "
-                    f"Предложенная койка: {p4_bed.bed_id}."
-                ),
-                bed_id=p4_bed.bed_id,
-            ))
-            continue
-
-        if preferred != "П1":
-            p1_bed = _find_corpus_bed(work, person, category, "П1")
-            if p1_bed is not None:
-                do_assign(
-                    person, p1_bed, "needs_approval", None, None,
-                    _explain_choice(
-                        work, p1_bed, person, category,
-                        f"свободных мест нет ни в корпусе {preferred or 'подразделения'}, ни в П4, предложен П1",
-                    ),
-                )
-                notifications.append(Notification(
-                    role="manager", tabno=person.tabno, fio=person.fio, code="needs_approval_p1",
-                    message=(
-                        f"Требуется решение руководителя: сотруднику {person.fio} (таб. № {person.tabno}, "
-                        f"{person.department}) предложена койка {p1_bed.bed_id} в корпусе П1 — свободных мест "
-                        f"нет ни в профильном корпусе, ни в резервном П4."
-                    ),
-                    bed_id=p1_bed.bed_id,
-                ))
-                continue
-
-        reason = (
-            f"свободных мест не осталось ни в корпусе {preferred or 'подразделения'}, ни в резерве "
-            "(П4, П1)"
-        )
-        unplaced.append(_build_unplaced(person, "NO_BED_IN_CAMP", reason))
-        notifications.append(Notification(
-            role="manager", tabno=person.tabno, fio=person.fio, code="NO_BED_IN_CAMP",
-            message=(
-                f"Свободных мест не осталось ни в корпусе {preferred or 'подразделения'}, ни в резерве "
-                f"(П4, П1): сотруднику {person.fio} (таб. № {person.tabno}) не нашлось койки."
-            ),
-        ))
+        if result.bed is not None:
+            do_assign(person, result.bed, result.assignment_type, result.temp_reason,
+                       result.home_bed_id, result.reason)
+            if result.notification is not None:
+                notifications.append(result.notification)
+        else:
+            unplaced.append(_build_unplaced(person, result.unplaced_code, result.unplaced_reason))
+            if result.notification is not None:
+                notifications.append(result.notification)
 
     return assignments, unplaced, notifications
 
@@ -593,8 +729,7 @@ def apply_assignments(state: State, departures: list[Person], assignments: list[
     заездов. Сама allocate() этого не делает — остаётся чистой функцией.
 
     Новых сотрудников, размещённых временно, закрепляет за их койкой, чтобы
-    в следующей волне они возвращались туда же, а не искали место заново.
-    """
+    в следующей волне они возвращались туда же, а не искали место заново."""
 
     for person in departures:
         for stays in state.occupancy.values():
@@ -605,16 +740,81 @@ def apply_assignments(state: State, departures: list[Person], assignments: list[
             tabno=a.tabno, fio=a.fio, gender=a.gender, department=a.department,
             position=a.position, shift=a.shift, check_in=a.check_in, check_out=a.check_out,
             assignment_type=a.assignment_type, temp_reason=a.temp_reason, home_bed_id=a.home_bed_id,
+            approval_status=a.approval_status,
         )
         state.occupancy.setdefault(a.bed_id, []).append(stay)
         if a.temp_reason == "new_employee":
             state.pinned_homes[a.tabno] = a.bed_id
 
 
+def reassign_after_rejection(
+    state: State, bed_id: str, tabno: str, previously_rejected_bed_ids: set[str] | None = None,
+) -> tuple[Assignment | None, Unplaced | None, list[Notification]]:
+    """Комендант отклонил предложенную койку: человек возвращается в очередь,
+    система подбирает следующую подходящую койку, исключая уже отклонённые.
+
+    В отличие от allocate(), меняет переданный state напрямую — это не
+    планирование "что если", а фиксация решения коменданта."""
+
+    stays = state.occupancy.get(bed_id, [])
+    stay = next((s for s in stays if s.tabno == tabno), None)
+    if stay is None:
+        raise ValueError(f"нет записи о проживании {tabno} на койке {bed_id}")
+    stays.remove(stay)
+
+    excluded = frozenset({bed_id} | (previously_rejected_bed_ids or set()))
+
+    employee = state.employees.get(tabno)
+    category = employee.category if employee else None
+    person = Person(
+        tabno=stay.tabno, fio=stay.fio, gender=stay.gender, department=stay.department,
+        position=stay.position, shift=stay.shift, camp=state.beds[bed_id].camp,
+        check_in=stay.check_in, check_out=stay.check_out, is_new=tabno not in state.employees,
+    )
+
+    if stay.temp_reason == "repair" and stay.home_bed_id:
+        p4_bed = _find_corpus_bed(state, person, category, "П4", excluded)
+        if p4_bed is not None:
+            result = _PlacementResult(
+                bed=p4_bed, assignment_type="temporary", temp_reason="repair", home_bed_id=stay.home_bed_id,
+                reason=f"комната на ремонте, альтернативная временная койка {p4_bed.bed_id} в П4",
+            )
+        else:
+            result = _PlacementResult(
+                bed=None, unplaced_code="NO_BED_IN_CAMP",
+                unplaced_reason="комната на ремонте, в резервном корпусе П4 свободных мест больше нет",
+            )
+    else:
+        result = _place_without_home(state, person, category, excluded)
+
+    if result.bed is None:
+        return None, _build_unplaced(person, result.unplaced_code, result.unplaced_reason), (
+            [result.notification] if result.notification else []
+        )
+
+    approval_status = _approval_status_for(result.assignment_type)
+    new_stay = Stay(
+        tabno=person.tabno, fio=person.fio, gender=person.gender, department=person.department,
+        position=person.position, shift=person.shift, check_in=person.check_in, check_out=person.check_out,
+        assignment_type=result.assignment_type, temp_reason=result.temp_reason, home_bed_id=result.home_bed_id,
+        approval_status=approval_status,
+    )
+    state.occupancy.setdefault(result.bed.bed_id, []).append(new_stay)
+
+    assignment = Assignment(
+        tabno=person.tabno, fio=person.fio, gender=person.gender, department=person.department,
+        position=person.position, shift=person.shift, bed_id=result.bed.bed_id, room_id=result.bed.room_id,
+        corpus=result.bed.corpus, camp=result.bed.camp, check_in=person.check_in, check_out=person.check_out,
+        assignment_type=result.assignment_type, temp_reason=result.temp_reason, home_bed_id=result.home_bed_id,
+        reason=result.reason, approval_status=approval_status,
+    )
+    return assignment, None, ([result.notification] if result.notification else [])
+
+
 def plan_returns(state: State) -> list[ReturnPlan]:
     """Для людей, временно живущих в П4 из-за ремонта их комнаты (temp_reason
     "repair"), проверяет, не освободилась ли закреплённая койка, и если да —
-    предлагает переезд обратно."""
+    предлагает переезд обратно. Сама переезд не выполняет — см. execute_return."""
 
     plans: list[ReturnPlan] = []
     for bed_id, stays in state.occupancy.items():
@@ -637,6 +837,49 @@ def plan_returns(state: State) -> list[ReturnPlan]:
                 ),
             ))
     return plans
+
+
+def execute_return(state: State, plan: ReturnPlan) -> Assignment:
+    """Выполняет переезд, предложенный plan_returns. Физически человек
+    переезжает сразу (чтобы койка в П4 не простаивала забронированной), но
+    запись остаётся pending_commandant — переезд должен быть подтверждён,
+    как и любое другое размещение не "по умолчанию"."""
+
+    old_stays = state.occupancy.get(plan.from_bed_id, [])
+    old_stay = next((s for s in old_stays if s.tabno == plan.tabno), None)
+    if old_stay is None:
+        raise ValueError(f"нет записи о проживании {plan.tabno} на койке {plan.from_bed_id}")
+    old_stays.remove(old_stay)
+
+    new_stay = Stay(
+        tabno=old_stay.tabno, fio=old_stay.fio, gender=old_stay.gender, department=old_stay.department,
+        position=old_stay.position, shift=old_stay.shift, check_in=old_stay.check_in, check_out=old_stay.check_out,
+        assignment_type="permanent", temp_reason=None, home_bed_id=None,
+        approval_status="pending_commandant",
+    )
+    state.occupancy.setdefault(plan.to_bed_id, []).append(new_stay)
+
+    home_bed = state.beds[plan.to_bed_id]
+    return Assignment(
+        tabno=new_stay.tabno, fio=new_stay.fio, gender=new_stay.gender, department=new_stay.department,
+        position=new_stay.position, shift=new_stay.shift, bed_id=plan.to_bed_id, room_id=home_bed.room_id,
+        corpus=home_bed.corpus, camp=home_bed.camp, check_in=new_stay.check_in, check_out=new_stay.check_out,
+        assignment_type="permanent", temp_reason=None, home_bed_id=None, reason=plan.reason,
+        approval_status="pending_commandant",
+    )
+
+
+def active_occupancy_count(state: State, kind: str | None = "Сотрудник") -> int:
+    """Сколько коек реально считаются занятыми в отчётах заселённости —
+    заявки, ожидающие решения коменданта (approval_status="pending_commandant"),
+    не входят в это число, хотя сама койка уже зарезервирована и не может
+    быть предложена кому-то ещё (см. _bed_available)."""
+    return sum(
+        1
+        for stays in state.occupancy.values()
+        for s in stays
+        if (kind is None or s.kind == kind) and s.approval_status != "pending_commandant"
+    )
 
 
 # ---------------------------------------------------------------------------
