@@ -5,6 +5,7 @@ import { api, errorText } from '../../api/client'
 import type { Approval, BedInfo, RejectResult } from '../../api/types'
 import { Alert, Badge, Button, EmptyState, Loading, SectionTitle } from '../../components'
 import { tr, useT } from '../../i18n'
+import { reasonText } from '../../i18n/reasonText'
 import { fmtDate } from './format'
 import { reasonLabel, typeLabel } from './labels'
 import { useLoad } from './useLoad'
@@ -41,7 +42,7 @@ export default function ApprovalsTab() {
       } else {
         const r = await api<RejectResult>(`/api/approvals/${a.stay_id}/reject`, { method: 'POST' })
         const text = 'unplaced' in r
-          ? t('commandant.appr.rejectedUnplaced', { fio: a.fio, reason: r.unplaced.reason })
+          ? t('commandant.appr.rejectedUnplaced', { fio: a.fio, reason: reasonText(r.unplaced) })
           : t('commandant.appr.rejectedNew', { fio: a.fio, where: where(r) })
         setNotes((n) => [text, ...n])
       }
@@ -90,7 +91,7 @@ export default function ApprovalsTab() {
                   <tr className="approval__reason">
                     <td colSpan={5}>
                       <b>{typeLabel(a.assignment_type)}{a.temp_reason ? `: ${reasonLabel(a.temp_reason)}` : ''}.</b>{' '}
-                      <span className="ui-muted">{t('commandant.appr.reason', { reason: a.reason ?? t('commandant.appr.noReason') })}</span>
+                      <span className="ui-muted">{t('commandant.appr.reason', { reason: reasonText(a) || t('commandant.appr.noReason') })}</span>
                     </td>
                   </tr>
                 </tbody>

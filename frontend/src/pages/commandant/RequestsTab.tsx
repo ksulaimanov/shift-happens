@@ -4,7 +4,6 @@ import './requests.css'
 import { errorText } from '../../api/client'
 import { actOnRequest, listRequests } from '../../api/requests'
 import type { MaintenanceRequest, RequestStatus } from '../../api/types'
-import { useAuth } from '../../auth'
 import { Alert, Badge, Button, EmptyState, Input, Loading, SectionTitle } from '../../components'
 import { useT } from '../../i18n'
 import { fmtDateTime } from './format'
@@ -19,7 +18,6 @@ const isOpen = (r: MaintenanceRequest) => r.status === 'new' || r.status === 'in
 
 export default function RequestsTab({ onCount }: { onCount: (n: number) => void }) {
   const { t } = useT()
-  const { user } = useAuth()
   const [list, setList] = useState<MaintenanceRequest[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -55,7 +53,7 @@ export default function RequestsTab({ onCount }: { onCount: (n: number) => void 
     setBusy(r.id)
     setActionError(null)
     try {
-      const upd = await actOnRequest(r.id, action, body, user?.fio ?? '')
+      const upd = await actOnRequest(r.id, action, body)
       const next = (list ?? []).map((x) => (x.id === upd.id ? upd : x))
       setList(next)
       onCount(next.filter((x) => x.status === 'new').length)
@@ -129,7 +127,7 @@ export default function RequestsTab({ onCount }: { onCount: (n: number) => void 
                     {r.history.map((h, i) => (
                       <li key={i}>
                         <span className="hist__when">{fmtDateTime(h.at)}</span>
-                        <span><b>{t(`commandant.req.status.${h.status}`)}</b>, {h.by}{h.comment ? `: ${h.comment}` : ''}</span>
+                        <span><b>{t(`commandant.req.status.${h.status}`)}</b>, {t('request.by', { tabno: h.by })}{h.comment ? `: ${h.comment}` : ''}</span>
                       </li>
                     ))}
                   </ol>

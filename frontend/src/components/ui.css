@@ -39,7 +39,7 @@
 .ui-stat--dark { background: var(--corp-black); color: var(--corp-white); }
 .ui-stat__label { font-size: var(--fs-caption); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-secondary); }
 .ui-stat--dark .ui-stat__label { color: var(--fg-tertiary); }
-.ui-stat__value { display: flex; align-items: baseline; gap: var(--sp-1); font-family: var(--font-number); font-weight: 500; font-size: var(--fs-number-2); line-height: 1; letter-spacing: -0.02em; color: var(--corp-orange); font-variant-numeric: tabular-nums; }
+.ui-stat__value { display: flex; align-items: baseline; gap: var(--sp-1); font-family: var(--font-number); font-weight: 700; font-size: var(--fs-number-2); line-height: 1; letter-spacing: -0.02em; color: var(--corp-orange); font-variant-numeric: tabular-nums; }
 .ui-stat--dark .ui-stat__value { color: var(--corp-yellow); }
 .ui-stat__unit { font-family: var(--font-sans); font-size: var(--fs-h4); font-weight: 400; letter-spacing: 0; color: var(--fg-secondary); }
 .ui-stat--dark .ui-stat__unit { color: var(--fg-tertiary); }

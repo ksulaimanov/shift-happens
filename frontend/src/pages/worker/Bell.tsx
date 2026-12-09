@@ -3,12 +3,12 @@ import { errorText } from '../../api/client'
 import { listNotifications, markRead } from '../../api/requests'
 import type { AppNotification } from '../../api/types'
 import { useT } from '../../i18n'
+import { notificationText } from '../../i18n/reasonText'
 import { Alert, Button, EmptyState } from '../../components'
 import { fmtDateTime } from './format'
 import { Icon } from './icons'
 
 const POLL_MS = 30_000
-const REQUEST_CODES = ['request_in_progress', 'request_done', 'request_rejected']
 
 /** Колокольчик с панелью уведомлений. Опрос раз в 30 с, только пока вкладка браузера видима. */
 export default function Bell({ onOpenRequest, onPoll }: { onOpenRequest: () => void; onPoll: () => void }) {
@@ -46,7 +46,7 @@ export default function Bell({ onOpenRequest, onPoll }: { onOpenRequest: () => v
   }, [open, close])
 
   const unread = items.filter((n) => !n.read).length
-  const text = (n: AppNotification) => (REQUEST_CODES.includes(n.code) ? t(`notification.${n.code}`, { id: n.text }) : n.text)
+  const text = notificationText
 
   const read = (id: number | 'all') => {
     setItems((l) => l.map((n) => (id === 'all' || n.id === id ? { ...n, read: true } : n)))

@@ -77,9 +77,6 @@ export const ru: Dict = {
   'worker.bell.readAll': 'Прочитать все',
   'worker.bell.close': 'Закрыть',
   'worker.bell.new': 'Новое',
-  'notification.request_in_progress': 'Заявка №{id} взята в работу',
-  'notification.request_done': 'Заявка №{id} выполнена',
-  'notification.request_rejected': 'Заявка №{id} отклонена',
 }
 
 export const ky: Dict = {
@@ -158,7 +155,4 @@ export const ky: Dict = {
   'worker.bell.readAll': 'Баары окулду',
   'worker.bell.close': 'Жабуу',
   'worker.bell.new': 'Жаңы',
-  'notification.request_in_progress': '№{id} арыз иштетилүүдө',
-  'notification.request_done': '№{id} арыз аткарылды',
-  'notification.request_rejected': '№{id} арыз четке кагылды',
 }

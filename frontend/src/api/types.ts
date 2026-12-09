@@ -18,8 +18,9 @@ export type UploadResult = { run_id: number; arrivals: number; departures: numbe
 export type AllocStay = {
   stay_id: number; tabno: string; fio: string; bed_code: string; room_number: string; corpus: string; camp: string
   assignment_type: string; temp_reason: string | null; approval_status: string; reason: string | null
+  reason_code: string | null; reason_params: ReasonParams
 }
-export type UnplacedItem = { tabno: string; fio: string; code: string; reason: string }
+export type UnplacedItem = { tabno: string; fio: string; code: string; reason: string; reason_code: string | null; reason_params: ReasonParams }
 export type AllocationRun = {
   run_id: number; wave_file: string | null; run_date: string
   stays: AllocStay[]; unplaced: UnplacedItem[]
@@ -32,8 +33,8 @@ export type Approval = Omit<AllocStay, 'approval_status'> & {
 }
 // approve: {stay_id, approval_status}; reject: новое предложение либо {unplaced}
 export type RejectResult =
-  | { stay_id: number; bed_code: string; room_number: string; corpus: string; approval_status: string }
-  | { unplaced: { code: string; reason: string } }
+  | { stay_id: number; bed_code: string; room_number: string; corpus: string; approval_status: string; reason: string | null; reason_code: string | null; reason_params: ReasonParams }
+  | { unplaced: { code: string; reason: string; reason_code: string | null; reason_params: ReasonParams } }
 export type BuildingOccupancy = {
   corpus: string; camp: string; total_beds: number; occupied: number; pending: number; free: number
   under_repair_rooms: number; under_repair_beds: number
@@ -69,4 +70,8 @@ export type MaintenanceRequest = {
   status: RequestStatus; assignee: string | null; comment: string | null
   created_at: string; history: RequestEvent[]
 }
-export type AppNotification = { id: number; code: string; text: string; read: boolean; created_at: string; request_id: number | null }
+export type ReasonParams = Record<string, string | number | boolean | null>
+export type AppNotification = {
+  id: number; code: string; text: string; read: boolean; created_at: string; request_id: number | null
+  reason_code: string | null; reason_params: ReasonParams
+}

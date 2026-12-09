@@ -40,7 +40,7 @@ function RequestCard({ r }: { r: MaintenanceRequest }) {
             {r.history.map((h, i) => (
               <li key={i}>
                 <div className="w-hist__row"><StatusBadge status={h.status} /><span className="ui-muted">{fmtDateTime(h.at)}</span></div>
-                <div className="ui-muted">{h.by}{h.comment ? `: ${h.comment}` : ''}</div>
+                <div className="ui-muted">{t('request.by', { tabno: h.by })}{h.comment ? `: ${h.comment}` : ''}</div>
               </li>
             ))}
           </ol>
@@ -67,7 +67,7 @@ export default function Requests({ refreshKey = 0 }: { refreshKey?: number }) {
   const tabno = me?.tabno
   const refresh = useCallback(() => {
     if (!tabno) return
-    listMyRequests(tabno).then((l) => { setList(l); setListError('') }).catch((e) => setListError(errorText(e)))
+    listMyRequests().then((l) => { setList(l); setListError('') }).catch((e) => setListError(errorText(e)))
   }, [tabno])
   // Список обновляется при открытии вкладки, возврате на страницу и новых уведомлениях.
   useEffect(refresh, [refresh, refreshKey])
@@ -90,10 +90,7 @@ export default function Requests({ refreshKey = 0 }: { refreshKey?: number }) {
     if (!stay || !category || !description.trim()) return
     setBusy(true)
     try {
-      const r = await createRequest(
-        { category, description: description.trim(), urgent },
-        { tabno: me.tabno, fio: me.fio, camp: stay.camp, room_number: stay.room_number, corpus: stay.corpus },
-      )
+      const r = await createRequest({ category, description: description.trim(), urgent })
       setSent(r.id); setCategory(null); setDescription(''); setUrgent(false); setTried(false)
       refresh()
       listRef.current?.scrollIntoView({ block: 'start' })

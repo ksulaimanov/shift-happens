@@ -5,6 +5,7 @@ import type { AllocationRun, UploadResult } from '../../api/types'
 import { Alert, Badge, Button, Card, Loading, SectionTitle, StatCard, Table } from '../../components'
 import type { Column } from '../../components'
 import { useT } from '../../i18n'
+import { reasonText } from '../../i18n/reasonText'
 import { FilePicker } from './FilePicker'
 import { typeText } from './labels'
 import { ResetDemo } from './ResetDemo'
@@ -57,7 +58,7 @@ export default function UploadTab({ notice, onReset }: { notice?: string | null;
         </>
       ),
     },
-    { key: 'reason', header: t('commandant.col.reason'), render: (s) => s.reason ?? '' },
+    { key: 'reason', header: t('commandant.col.reason'), render: (s) => reasonText(s) },
   ]
 
   const run = result?.run
@@ -104,7 +105,7 @@ export default function UploadTab({ notice, onReset }: { notice?: string | null;
               columns={[
                 { key: 'fio', header: t('commandant.col.fio') },
                 { key: 'tabno', header: t('commandant.col.tabno') },
-                { key: 'reason', header: t('commandant.col.reason') },
+                { key: 'reason', header: t('commandant.col.reason'), render: (u) => reasonText(u) },
               ]}
               rows={run.unplaced}
               rowKey={(u) => `${u.tabno}/${u.code}`}
