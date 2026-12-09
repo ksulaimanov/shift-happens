@@ -6,6 +6,7 @@ import Commandant from './pages/commandant'
 import Manager from './pages/manager'
 import Worker from './pages/worker'
 import Instructor from './pages/instructor'
+import Foreman from './pages/foreman'
 
 // Каждая роль — своя папка pages/<role>/index.tsx со своими вкладками внутри AppShell.
 const HOME: Partial<Record<Role, ComponentType>> = {
@@ -18,10 +19,7 @@ const HOME: Partial<Record<Role, ComponentType>> = {
 function Router() {
   const { user } = useAuth()
   if (!user) return <Login />
-  const Home = HOME[user.role]
-  if (!Home) {
-    return <div className="login"><div className="login__card"><h1>Для роли «{user.role}» экранов в этой версии нет</h1></div></div>
-  }
+  const Home = HOME[user.role] ?? Foreman // роли без своих экранов (мастер смены) видят экран-пояснение
   return <Home />
 }
 
