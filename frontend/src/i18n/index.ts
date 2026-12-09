@@ -28,6 +28,9 @@ export function tr(key: string, params?: Record<string, string | number>): strin
 
 export const hasKey = (key: string) => key in ru
 
+/** Перевод значения из данных бэкенда (название лагеря и т. п.): ключ prefix.значение, иначе само значение. */
+export const tdata = (prefix: string, value: string) => (hasKey(`${prefix}.${value}`) ? tr(`${prefix}.${value}`) : value)
+
 /** Хук подписывает компонент на смену языка; t можно звать и вне компонентов через tr. */
 export function useT() {
   useSyncExternalStore((cb) => { subs.add(cb); return () => { subs.delete(cb) } }, getLang)

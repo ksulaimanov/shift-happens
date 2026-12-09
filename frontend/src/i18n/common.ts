@@ -8,6 +8,8 @@ export const ru: Dict = {
 
   'shell.logout': 'Выйти',
   'shell.bothCamps': 'Оба лагеря',
+  'camp.Пионерский лагерь': 'Пионерский лагерь',
+  'camp.Лагерь 2700': 'Лагерь 2700',
 
   'role.worker': 'Вахтовик',
   'role.commandant': 'Комендант',
@@ -75,6 +77,8 @@ export const ky: Dict = {
 
   'shell.logout': 'Чыгуу',
   'shell.bothCamps': 'Эки лагерь',
+  'camp.Пионерский лагерь': 'Пионер лагери',
+  'camp.Лагерь 2700': '2700 лагери',
 
   'role.worker': 'Вахтачы',
   'role.commandant': 'Комендант',

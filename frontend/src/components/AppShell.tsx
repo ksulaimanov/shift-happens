@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import logo from '../assets/logo.svg'
 import { useAuth } from '../auth'
-import { hasKey, useT } from '../i18n'
+import { tdata, useT } from '../i18n'
 import { LangSwitch } from './LangSwitch'
 import { useScrollHint } from './scrollHint'
 import { Button } from './ui'
 
-export type NavItem = { key: string; label: string; icon?: ReactNode }
+export type NavItem = { key: string; label: string; short?: string; icon?: ReactNode } // short: короткая подпись для нижней навигации телефона
 
 /** Вкладка роли хранится в location.hash, чтобы переживать обновление страницы. */
 export function useTab(items: NavItem[]): [string, (key: string) => void] {
@@ -36,7 +36,6 @@ export function AppShell({ nav, active, onChange, mobile, headerExtra, children 
   const { t } = useT()
   useScrollHint()
   const single = nav.length < 2 // один раздел: вкладки и нижняя навигация только дублируют заголовок
-  const roleKey = `role.${user?.role}`
   return (
     <div className={`shell${mobile ? ' shell--mobile' : ''}${single ? ' shell--single' : ''}`}>
       <header className="shell__header">
@@ -50,7 +49,7 @@ export function AppShell({ nav, active, onChange, mobile, headerExtra, children 
         </nav>
         <div className="shell__user">
           {headerExtra}
-          <span className="shell__who">{user?.fio}<small>{[hasKey(roleKey) ? t(roleKey) : user?.role, user?.camp ?? t('shell.bothCamps')].join(' · ')}</small></span>
+          <span className="shell__who">{user?.fio}<small>{[tdata('role', user?.role ?? ''), user?.camp ? tdata('camp', user.camp) : t('shell.bothCamps')].join(' · ')}</small></span>
           <LangSwitch />
           <Button variant="outline" size="small" onClick={logout}>{t('shell.logout')}</Button>
         </div>
@@ -59,7 +58,7 @@ export function AppShell({ nav, active, onChange, mobile, headerExtra, children 
       {!single && (
         <nav className="bottom-nav" aria-label={t('nav.sections')}>
           {nav.map((n) => (
-            <button key={n.key} aria-current={n.key === active ? 'page' : undefined} onClick={() => onChange(n.key)}>{n.icon}<span>{n.label}</span></button>
+            <button key={n.key} aria-current={n.key === active ? 'page' : undefined} onClick={() => onChange(n.key)}>{n.icon}<span>{n.short ?? n.label}</span></button>
           ))}
         </nav>
       )}

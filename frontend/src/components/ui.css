@@ -64,7 +64,7 @@
 .ui-table__empty { padding: var(--sp-8) var(--sp-4); text-align: center; color: var(--fg-secondary); }
 /* Подсказка прокрутки: scrollHint.ts ставит data-more, пока справа есть скрытые колонки */
 .ui-table-wrap[data-more] { box-shadow: inset -12px 0 8px -8px var(--corp-black-blur-10); }
-.ui-table-wrap[data-more]::after { content: attr(data-hint) ' \2192'; display: block; position: sticky; left: 0; width: max-content; max-width: 100%; padding: var(--sp-2) var(--sp-4) var(--sp-3); font-size: var(--fs-caption); color: var(--fg-secondary); }
+.ui-table-wrap[data-more]::before { content: attr(data-hint) ' \2192'; display: block; position: sticky; left: 0; width: max-content; max-width: 100%; padding: var(--sp-3) var(--sp-4) 0; font-size: var(--fs-caption); color: var(--fg-secondary); }
 
 /* Alert, состояния */
 .ui-alert { padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-md); font-size: var(--fs-body-sm); background: var(--corp-white); border: 1px solid var(--status-avariya); color: var(--status-avariya); }

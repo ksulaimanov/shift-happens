@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../../api/client'
 import type { InstructorSession, RosterItem, ScheduleItem } from '../../api/types'
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, Loading, SectionTitle, StatCard } from '../../components'
-import { hasKey, useT } from '../../i18n'
+import { tdata, useT } from '../../i18n'
 import { fmtDate } from '../../i18n/date'
 
 // Запасная дата, если расписание недоступно: DEMO_TODAY бэкенда. Обычно «сегодня» = первый день /api/sport/schedule.
@@ -20,7 +20,6 @@ export default function Today() {
   const [busy, setBusy] = useState<string | null>(null)
   const head = useRef<HTMLDivElement>(null)
 
-  const typeLabel = (type: string) => (hasKey(`instructor.type.${type}`) ? t(`instructor.type.${type}`) : type)
 
   // На телефоне список записавшихся ниже списка занятий: прокручиваем к нему при выборе.
   useEffect(() => { if (sel) head.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [sel])
@@ -77,7 +76,7 @@ export default function Today() {
               <span className="i-session__time">{s.start_time}–{s.end_time}</span>
             </span>
             <span className="i-meta">
-              <Badge tone={s.session_type === 'Секция' ? 'pending' : 'neutral'}>{typeLabel(s.session_type)}</Badge>
+              <Badge tone={s.session_type === 'Секция' ? 'pending' : 'neutral'}>{tdata('instructor.type', s.session_type)}</Badge>
               <span className="ui-muted">{t('instructor.booked', { booked: s.booked, capacity: s.capacity })}</span>
             </span>
           </button>

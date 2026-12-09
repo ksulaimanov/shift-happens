@@ -1,17 +1,16 @@
 import { useAuth } from '../../auth'
 import { AppShell, Card, EmptyState, SectionTitle } from '../../components'
-import { hasKey, useT } from '../../i18n'
+import { tdata, useT } from '../../i18n'
 import './foreman.css'
 
 /** Экран для ролей без собственных страниц (мастер смены): данные входа и пояснение. */
 export default function Foreman() {
   const { user } = useAuth()
   const { t } = useT()
-  const roleKey = `role.${user?.role}`
   const rows: [string, string][] = [
     [t('foreman.fio'), user?.fio ?? ''],
-    [t('foreman.role'), hasKey(roleKey) ? t(roleKey) : (user?.role ?? '')],
-    [t('foreman.camp'), user?.camp ?? t('shell.bothCamps')],
+    [t('foreman.role'), tdata('role', user?.role ?? '')],
+    [t('foreman.camp'), user?.camp ? tdata('camp', user.camp) : t('shell.bothCamps')],
     [t('foreman.tabno'), user?.tabno ?? ''],
   ]
   return (
