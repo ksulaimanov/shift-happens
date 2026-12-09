@@ -38,7 +38,7 @@ export default function ApprovalsTab() {
 
   const columns: Column<Approval>[] = [
     { key: 'fio', header: 'Сотрудник', render: (a) => <>{a.fio}<div className="ui-muted">Таб. № {a.tabno}</div></> },
-    { key: 'period', header: 'Период', render: (a) => `${a.check_in} — ${a.check_out}` },
+    { key: 'period', header: 'Период', render: (a) => <span style={{ whiteSpace: 'nowrap' }}>{a.check_in} — {a.check_out}</span> },
     {
       key: 'from', header: 'Основание',
       render: (a) => (
@@ -63,7 +63,10 @@ export default function ApprovalsTab() {
 
   return (
     <div className="ui-stack">
-      <h2 className="ui-page-title">Подтверждения размещений</h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 className="ui-page-title">Подтверждения размещений</h2>
+        <Button variant="outline" size="small" onClick={reload} disabled={loading || busyId !== null}>Обновить</Button>
+      </div>
       {error && <Alert>{error}</Alert>}
       {actionError && <Alert>{actionError}</Alert>}
       {notes.slice(0, 5).map((n, i) => <Alert key={`${i}-${n}`} info>{n}</Alert>)}
