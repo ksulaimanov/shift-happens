@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listRequests } from '../../api/requests'
-import { AppShell, useTab } from '../../components'
+import { AppShell, Icon, useTab } from '../../components'
 import { useT } from '../../i18n'
 import ApprovalsTab from './ApprovalsTab'
 import ChessTab from './ChessTab'
@@ -14,12 +14,14 @@ export default function Commandant() {
   const [epoch, setEpoch] = useState(0) // после сброса демо вкладки создаются заново
   const [notice, setNotice] = useState<string | null>(null)
 
+  const nav = (key: string, icon: Parameters<typeof Icon>[0]['name'], suffix = '') =>
+    ({ key, label: t(`commandant.tab.${key}`) + suffix, short: t(`commandant.tab.${key}.short`) + suffix, icon: <Icon name={icon} size={22} /> })
   const NAV = [
-    { key: 'upload', label: t('commandant.tab.upload') },
-    { key: 'approvals', label: t('commandant.tab.approvals') },
-    { key: 'chess', label: t('commandant.tab.chess') },
-    { key: 'occupancy', label: t('commandant.tab.occupancy') },
-    { key: 'requests', label: t('commandant.tab.requests') + (newCount > 0 ? ` (${newCount})` : '') },
+    nav('upload', 'upload'),
+    nav('approvals', 'check'),
+    nav('chess', 'bed'),
+    nav('occupancy', 'building'),
+    nav('requests', 'tool', newCount > 0 ? ` (${newCount})` : ''),
   ]
   const [tab, setTab] = useTab(NAV)
 

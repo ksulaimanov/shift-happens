@@ -7,6 +7,11 @@ export const ru: Dict = {
   'commandant.tab.chess': 'Шахматка',
   'commandant.tab.occupancy': 'Заселённость',
   'commandant.tab.requests': 'Заявки',
+  'commandant.tab.upload.short': 'Список',
+  'commandant.tab.approvals.short': 'Решения',
+  'commandant.tab.chess.short': 'Шахматка',
+  'commandant.tab.occupancy.short': 'Корпуса',
+  'commandant.tab.requests.short': 'Заявки',
 
   'commandant.refresh': 'Обновить',
   'commandant.loading': 'Загрузка данных',
@@ -208,6 +213,11 @@ export const ky: Dict = {
   'commandant.tab.chess': 'Төшөк схемасы',
   'commandant.tab.occupancy': 'Толуулук',
   'commandant.tab.requests': 'Арыздар',
+  'commandant.tab.upload.short': 'Тизме',
+  'commandant.tab.approvals.short': 'Чечим',
+  'commandant.tab.chess.short': 'Схема',
+  'commandant.tab.occupancy.short': 'Корпус',
+  'commandant.tab.requests.short': 'Арыздар',
 
   'commandant.refresh': 'Жаңыртуу',
   'commandant.loading': 'Маалымат жүктөлүүдө',
