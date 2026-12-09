@@ -43,7 +43,7 @@ export function AppShell({ nav, active, onChange, mobile, headerExtra, children 
         </nav>
         <div className="shell__user">
           {headerExtra}
-          <span>{user?.fio}<small>{user?.camp ?? 'Оба лагеря'}</small></span>
+          <span className="shell__who">{user?.fio}<small>{user?.camp ?? 'Оба лагеря'}</small></span>
           <Button variant="outline" size="small" onClick={logout}>Выйти</Button>
         </div>
       </header>

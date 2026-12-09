@@ -81,7 +81,7 @@
   .shell__header { padding: var(--sp-3) var(--sp-4); }
   .shell__nav { display: none; }
   .shell__user { margin-left: auto; }
-  .shell__user span { display: none; }
+  .shell__who { display: none; }
   .shell__main { padding: var(--sp-4) var(--sp-4) 96px; }
   .bottom-nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--corp-white); border-top: 1px solid var(--border-default); padding-bottom: env(safe-area-inset-bottom); }
   .bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); flex: 1; appearance: none; border: 0; background: transparent; cursor: pointer; min-height: 64px; padding: var(--sp-2); font-size: var(--fs-caption); font-weight: 500; color: var(--fg-secondary); border-top: 3px solid transparent; }
