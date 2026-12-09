@@ -9,6 +9,8 @@ import { normalizeRooms, shiftKind, STATES, type BedState, type ChessBed, type C
 import { fmtDate } from './format'
 import { Close, StateIcon } from './icons'
 import { Segmented } from './Segmented'
+import { OccupancyDate } from './OccupancyDate'
+import { occPath, useOccDate } from './occDate'
 import { useLoad } from './useLoad'
 
 type Tr = ReturnType<typeof useT>['t']
@@ -23,7 +25,8 @@ export default function ChessTab({ camps, onOpenRequest }: { camps?: string[]; o
   const [bedCode, setBedCode] = useState<string | null>(null)
   const opener = useRef<HTMLElement | null>(null)
   const panel = useRef<HTMLElement>(null)
-  const { data, error, loading, reload } = useLoad<RawOccupancy>(camps ? `/api/occupancy?camp=${encodeURIComponent(camp)}` : '/api/occupancy')
+  const day = useOccDate()
+  const { data, error, loading, reload } = useLoad<RawOccupancy>(occPath(day, camps ? camp : undefined))
 
   const model = useMemo(() => (data ? normalizeRooms(data) : null), [data])
   const shown = model?.corpora.filter((c) => corpus === 'all' || c.corpus === corpus) ?? []
@@ -58,6 +61,7 @@ export default function ChessTab({ camps, onOpenRequest }: { camps?: string[]; o
   return (
     <div className="ui-stack">
       <SectionTitle>{t('commandant.chess.title')}</SectionTitle>
+      <OccupancyDate shown={(data as { date?: string } | null)?.date} />
       <div className="toolbar">
         {camps && <Segmented label={t('commandant.chess.camp')} value={camp} options={camps.map((c) => ({ value: c, label: tdata('camp', c) }))} onChange={changeCamp} />}
         {!camps && user?.camp && <span className="ui-muted">{tdata('camp', user.camp)}</span>}

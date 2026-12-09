@@ -8,6 +8,8 @@ import { LatestUnplaced } from '../commandant/LatestUnplaced'
 import { RulesCheck } from '../commandant/RulesCheck'
 import { OccupancyTable } from '../commandant/OccupancyTable'
 import { ResetDemo } from '../commandant/ResetDemo'
+import { OccupancyDate } from '../commandant/OccupancyDate'
+import { occPath, setOccDate, useOccDate } from '../commandant/occDate'
 import { useLoad } from '../commandant/useLoad'
 
 const CAMPS = ['Пионерский лагерь', 'Лагерь 2700']
@@ -23,7 +25,8 @@ function split(bs: BuildingOccupancy[], k: Key) {
 
 function Overview() {
   const { t } = useT()
-  const { data, error, loading, reload } = useLoad<Occupancy>('/api/occupancy')
+  const day = useOccDate()
+  const { data, error, loading, reload } = useLoad<Occupancy>(occPath(day))
   const [notice, setNotice] = useState<string | null>(null)
   const bs = data?.buildings ?? []
   return (
@@ -31,9 +34,10 @@ function Overview() {
       <SectionTitle>{t('manager.title')}</SectionTitle>
       <div className="toolbar">
         <p className="sub">{t('manager.note')}</p>
-        <ResetDemo onDone={() => { setNotice(t('commandant.reset.done')); void reload() }} />
+        <ResetDemo onDone={() => { setOccDate(''); setNotice(t('commandant.reset.done')); void reload() }} />
         <Button variant="outline" size="small" onClick={reload} disabled={loading}>{t('commandant.refresh')}</Button>
       </div>
+      <OccupancyDate shown={data?.date} />
       {notice && <Alert info>{notice}</Alert>}
       {error && <Alert>{error}</Alert>}
       {loading && !data && <Loading>{t('commandant.loading')}</Loading>}

@@ -41,6 +41,7 @@ export type BuildingOccupancy = {
   under_repair_rooms: number; under_repair_beds: number
 }
 export type Occupancy = {
+  date?: string
   buildings: BuildingOccupancy[]
   rooms: { room_number: string; corpus: string; status: string; female_floor: boolean; repair_request_id?: number | null; residents: { tabno: string; fio: string; approval_status: string }[] }[]
 }

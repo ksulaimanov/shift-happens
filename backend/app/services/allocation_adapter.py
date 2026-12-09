@@ -10,7 +10,7 @@ allocation.apply_assignments() для самой логики переноса (
 from __future__ import annotations
 
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
@@ -101,8 +101,16 @@ def save_allocation_result(
 
     bed_rows = {b.bed_code: b for b in session.scalars(select(Bed))}
 
+    # Выезд не стирает проживание, а заканчивает его накануне даты выезда: до этой даты
+    # человек по-прежнему в лагере (заселённость на любую дату остаётся правдивой), а койка
+    # свободна для заезжающего сменщика в день выезда.
     for person in departures:
-        session.query(Stay).filter(Stay.tabno == person.tabno).delete(synchronize_session=False)
+        day_before = person.check_out - timedelta(days=1)
+        for stay in session.query(Stay).filter(Stay.tabno == person.tabno, Stay.check_out >= person.check_out).all():
+            if stay.check_in > day_before:
+                session.delete(stay)
+            else:
+                stay.check_out = day_before
 
     for a in assignments:
         bed = bed_rows[a.bed_id]

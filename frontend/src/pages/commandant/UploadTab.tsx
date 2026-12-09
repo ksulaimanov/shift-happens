@@ -8,6 +8,7 @@ import { hasKey, useT } from '../../i18n'
 import { reasonText } from '../../i18n/reasonText'
 import { fmtDate } from './format'
 import { FilePicker } from './FilePicker'
+import { setOccDate } from './occDate'
 import { typeText } from './labels'
 import { ResetDemo } from './ResetDemo'
 import { RulesCheck } from './RulesCheck'
@@ -37,6 +38,7 @@ export default function UploadTab({ notice, onReset }: { notice?: string | null;
       const upload = await api<UploadResult>('/api/shifts/upload', { form })
       const run = await api<AllocationRun>(`/api/allocation/${upload.run_id}`)
       setResult({ upload, run })
+      setOccDate(run.run_date) // заселённость и шахматка сразу показывают состояние на дату заезда списка
       notifyDataChanged()
     } catch (err) {
       setResult(null)

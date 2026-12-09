@@ -7,6 +7,7 @@ import ChessTab from './ChessTab'
 import OccupancyTab from './OccupancyTab'
 import RequestsTab from './RequestsTab'
 import UploadTab from './UploadTab'
+import { setOccDate } from './occDate'
 
 export default function Commandant() {
   const { t } = useT()
@@ -38,7 +39,7 @@ export default function Commandant() {
 
   return (
     <AppShell nav={NAV} active={tab} onChange={setTab}>
-      {tab === 'upload' && <UploadTab key={epoch} notice={notice} onReset={() => { setEpoch((e) => e + 1); setNewCount(0); setNotice(t('commandant.reset.done')) }} />}
+      {tab === 'upload' && <UploadTab key={epoch} notice={notice} onReset={() => { setOccDate(''); setEpoch((e) => e + 1); setNewCount(0); setNotice(t('commandant.reset.done')) }} />}
       {tab === 'approvals' && <ApprovalsTab key={epoch} notice={apprNotice} />}
       {tab === 'chess' && <ChessTab key={epoch} onOpenRequest={(id) => setTab(`requests/${id}`)} />}
       {tab === 'occupancy' && <OccupancyTab key={epoch} />}

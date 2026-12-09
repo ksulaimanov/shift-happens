@@ -12,6 +12,7 @@ under_repair_rooms/under_repair_beds, чтобы коменданту было �
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import date as date_type
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -36,18 +37,19 @@ def _effective_camp(user: User, requested_camp: str | None) -> str | None:
 @router.get("/occupancy")
 def get_occupancy(
     camp: str | None = None,
+    date: date_type | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("commandant", "manager")),
 ):
     effective_camp = _effective_camp(current_user, camp)
-    today = get_demo_today()
+    today = date or get_demo_today()  # заселённость на дату: по умолчанию «сегодня» демо-системы
 
     buildings_query = db.query(Building)
     if effective_camp:
         buildings_query = buildings_query.filter(Building.camp == effective_camp)
     buildings = buildings_query.order_by(Building.code).all()
     if not buildings:
-        return {"buildings": [], "rooms": []}
+        return {"date": today, "buildings": [], "rooms": []}
 
     building_ids = [b.id for b in buildings]
     rooms = db.query(Room).filter(Room.building_id.in_(building_ids)).order_by(Room.room_number).all()
@@ -130,4 +132,4 @@ def get_occupancy(
             "under_repair_beds": under_repair_beds,
         })
 
-    return {"buildings": buildings_out, "rooms": rooms_out}
+    return {"date": today, "buildings": buildings_out, "rooms": rooms_out}

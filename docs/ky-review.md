@@ -2,7 +2,7 @@
 
 Файл создаёт `node scripts/ky_review.mjs`, руками не правится. Источники строк: `frontend/src/i18n/common.ts` и `frontend/src/pages/<роль>/strings.ts`. Это черновой перевод, его нужно проверить носителю языка.
 
-Всего ключей: 438. Переведено: 438. Без кыргызского перевода: 0.
+Всего ключей: 442. Переведено: 442. Без кыргызского перевода: 0.
 
 ## Ключи без кыргызского перевода
 
@@ -132,6 +132,10 @@
 | `commandant.occ.search` | Поиск жильца | Жашоочуну издөө |
 | `commandant.occ.searchHint` | ФИО, табельный номер или комната | Аты-жөнү, табель номери же бөлмө |
 | `commandant.occ.title` | Заселённость корпусов | Корпустардын толуулугу |
+| `commandant.occdate.label` | На дату | Күнүнө карата |
+| `commandant.occdate.run` | Заезд по списку: {date} | Тизме боюнча келүү: {date} |
+| `commandant.occdate.shown` | Показано состояние на {date} | {date} абалы көрсөтүлдү |
+| `commandant.occdate.today` | Сегодня | Бүгүн |
 | `commandant.reason.female_floor_full` | Женский этаж заполнен | Аялдар кабаты толду |
 | `commandant.reason.new_employee` | Новый сотрудник | Жаңы кызматкер |
 | `commandant.reason.overflow` | Переполнение корпуса | Корпус толуп кетти |

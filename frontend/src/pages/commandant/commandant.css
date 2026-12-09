@@ -47,3 +47,10 @@
 @media (max-width: 768px) {
   .seg__btn, .req__body .ui-btn--small, .toolbar .ui-btn--small, .check__head .ui-btn--small { min-height: 44px; }
 }
+
+/* Дата заселённости */
+.occdate { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3) var(--sp-4); }
+.occdate__field { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-body-sm); }
+.occdate__field .ui-input { height: 36px; width: 176px; padding: 0 var(--sp-3); border-radius: var(--radius-md); }
+.occdate .sub { align-self: center; }
+@media (max-width: 768px) { .occdate .ui-btn--small { min-height: 44px; } .occdate__field .ui-input { height: 44px; } }
