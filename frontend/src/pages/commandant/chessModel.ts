@@ -8,6 +8,7 @@ export type BedState = 'free' | 'day' | 'night' | 'occupied' | 'pending' | 'repa
 export type Resident = {
   tabno: string; fio: string; approval_status: string
   shift?: string | null; check_in?: string | null; check_out?: string | null; bed_code?: string | null
+  arrival_status?: 'arrived' | 'not_arrived' | null
 }
 type RawRoom = Omit<Occupancy['rooms'][number], 'residents'> & {
   residents: Resident[]

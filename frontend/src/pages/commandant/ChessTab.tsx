@@ -198,7 +198,8 @@ function Resident({ bed, t }: { bed: ChessBed; t: Tr }) {
   const k = shiftKind(r.shift)
   return (
     <dl className="pbed__info">
-      <dt className="sr-only">{t('commandant.chess.fio')}</dt><dd className="pbed__fio">{r.fio}</dd>
+      <dt className="sr-only">{t('commandant.chess.fio')}</dt>
+      <dd className="pbed__fio">{r.fio} {r.arrival_status === 'not_arrived' && <Badge tone="avariya">{t('commandant.badge.notArrived')}</Badge>}</dd>
       <div><dt>{t('commandant.chess.tabno')}</dt><dd>{r.tabno}</dd></div>
       <div><dt>{t('commandant.chess.shift')}</dt><dd>{k ? t(`commandant.shift.${k}`) : r.shift ?? t('commandant.chess.shiftUnknown')}</dd></div>
       <div><dt>{t('commandant.chess.dates')}</dt><dd>{r.check_in && r.check_out ? `${fmtDate(r.check_in)} — ${fmtDate(r.check_out)}` : t('commandant.chess.datesUnknown')}</dd></div>

@@ -43,7 +43,10 @@ export type BuildingOccupancy = {
 export type Occupancy = {
   date?: string
   buildings: BuildingOccupancy[]
-  rooms: { room_number: string; corpus: string; status: string; female_floor: boolean; repair_request_id?: number | null; residents: { tabno: string; fio: string; approval_status: string }[] }[]
+  rooms: {
+    room_number: string; corpus: string; status: string; female_floor: boolean; repair_request_id?: number | null
+    residents: { tabno: string; fio: string; approval_status: string; arrival_status?: 'arrived' | 'not_arrived' | null }[]
+  }[]
 }
 
 // Спорт
@@ -89,4 +92,21 @@ export type RoomRepairResult = {
   request: MaintenanceRequest; room_number: string; room_status: string
   moved: { stay_id: number; tabno: string; fio: string; bed_code: string }[]
   unplaced: UnplacedItem[]
+}
+
+// Мастер смены (foreman): состав бригады, пересменка, явка (docs/api-new.md, «Мастер (foreman) и живые события»)
+export type ArrivalStatus = 'arrived' | 'not_arrived' | null
+export type BrigadeOnSite = {
+  tabno: string; fio: string; position: string | null; corpus: string; room_number: string; bed_code: string
+  check_out: string; arrival_status: ArrivalStatus
+}
+export type BrigadeArrivingStatus = 'placed' | 'pending' | 'unplaced'
+export type BrigadeArriving = {
+  tabno: string; fio: string; check_in: string | null; status: BrigadeArrivingStatus; reason: string | null
+  corpus: string | null; room_number: string | null; bed_code: string | null; stay_id: number | null; arrival_status: ArrivalStatus
+}
+export type BrigadeDeparting = { tabno: string; fio: string; check_out: string; corpus: string; room_number: string; bed_code: string }
+export type BrigadeCounters = { on_site: number; arriving: number; pending: number; unplaced: number; not_arrived: number }
+export type Brigade = {
+  date: string; on_site: BrigadeOnSite[]; arriving: BrigadeArriving[]; departing: BrigadeDeparting[]; counters: BrigadeCounters
 }

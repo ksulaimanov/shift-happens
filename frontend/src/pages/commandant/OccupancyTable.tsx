@@ -79,7 +79,11 @@ export function OccupancyTable({ buildings, rooms, showCamp }: { buildings: Buil
                                 <ul>
                                   {r.residents.map((x) => (
                                     <li key={x.tabno}>
-                                      <span>{x.fio} {x.approval_status === 'pending_commandant' && <Badge tone="pending">{t('commandant.state.pending')}</Badge>}</span>
+                                      <span>
+                                        {x.fio}{' '}
+                                        {x.approval_status === 'pending_commandant' && <Badge tone="pending">{t('commandant.state.pending')}</Badge>}{' '}
+                                        {x.arrival_status === 'not_arrived' && <Badge tone="avariya">{t('commandant.badge.notArrived')}</Badge>}
+                                      </span>
                                       <span className="ui-muted">{t('commandant.chess.tabnoShort', { n: x.tabno })}</span>
                                     </li>
                                   ))}

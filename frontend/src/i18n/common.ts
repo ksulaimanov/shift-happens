@@ -86,6 +86,9 @@ export const ru: Dict = {
   'error.overflow_p4': 'Корпус переполнен, сотрудник размещён в резерве П4',
   'error.needs_approval_p1': 'Размещение требует подтверждения коменданта',
   'error.ROOM_ALREADY_ON_REPAIR': 'Комната уже на ремонте',
+  'error.FOREIGN_BRIGADE': 'Сотрудник не входит в вашу бригаду',
+  'error.TOO_EARLY': 'Отметить явку можно не раньше дня заезда',
+  'error.INVALID_TOKEN': 'Сессия истекла, войдите снова',
 }
 
 export const ky: Dict = {
@@ -171,4 +174,7 @@ export const ky: Dict = {
   'error.overflow_p4': 'Корпус толуп кетти, кызматкер П4 резервине жайгаштырылды',
   'error.needs_approval_p1': 'Жайгаштыруу коменданттын ырастоосун талап кылат',
   'error.ROOM_ALREADY_ON_REPAIR': 'Бөлмө мурунтан эле ремонттоодо',
+  'error.FOREIGN_BRIGADE': 'Кызматкер сиздин бригадаңызга кирбейт',
+  'error.TOO_EARLY': 'Келгенин белгилөө заезд күнүнөн эрте болбойт',
+  'error.INVALID_TOKEN': 'Сессия токтоду, кайра кириңиз',
 }

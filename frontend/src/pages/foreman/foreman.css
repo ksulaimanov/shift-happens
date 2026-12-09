@@ -1,7 +1,21 @@
-/* Экран мастера смены: список «подпись и значение». Только токены дизайн-системы. */
-.f-rows { margin: 0; display: flex; flex-direction: column; }
-.f-row { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-3) 0; border-bottom: 1px solid var(--corp-gray-100); }
-.f-row:first-child { padding-top: 0; }
-.f-row:last-child { padding-bottom: 0; border-bottom: 0; }
-.f-row dt { color: var(--fg-secondary); font-size: var(--fs-body-sm); }
-.f-row dd { margin: 0; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+/* Экран мастера смены: бригада, пересменка, заявки. Только токены дизайн-системы. */
+
+/* Бригада: список сотрудников на вахте */
+.f-brigade { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.f-brigade__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--radius-card); background: var(--corp-white); }
+.f-brigade__who { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.f-brigade__fio { font-weight: 500; overflow-wrap: anywhere; }
+.f-brigade__place { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1); text-align: right; font-size: var(--fs-body-sm); }
+
+/* Пересменка: заезды/выезды по дням */
+.f-handover__list { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.f-handover__item { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--radius-card); background: var(--corp-white); }
+.f-handover__item--departing { background: var(--corp-gray-100); }
+.f-handover__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.f-handover__who { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+
+/* Кнопки «Прибыл» / «Не прибыл»: крупные, только в день заезда */
+.f-arrival { margin-top: var(--sp-2); }
+.f-arrival__row { display: flex; gap: var(--sp-3); }
+.f-arrival__row > * { flex: 1; }
+@media (max-width: 480px) { .f-arrival__row { flex-direction: column; } }

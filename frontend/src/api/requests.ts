@@ -39,8 +39,17 @@ export const listRequests = async (q: { status?: RequestStatus; urgent?: boolean
 
 export const listMyRequests = async () => (await api<ApiRequest[]>('/api/me/requests')).map(toUi)
 
-export const createRequest = async (body: { category: RequestCategory; description: string; urgent: boolean }) =>
-  toUi(await api<ApiRequest>('/api/requests', { json: { category: catOut(body.category), description: body.description, urgency: body.urgent ? 'urgent' : 'normal' } }))
+// Заявки по комнатам бригады мастера (не только поданные самими её членами) — docs/api-new.md
+export const listBrigadeRequests = async () => (await api<ApiRequest[]>('/api/foreman/requests')).map(toUi)
+
+// for_tabno: только для роли foreman — заявка подаётся за сотрудника бригады, у worker игнорируется
+export const createRequest = async (body: { category: RequestCategory; description: string; urgent: boolean; for_tabno?: string }) =>
+  toUi(await api<ApiRequest>('/api/requests', {
+    json: {
+      category: catOut(body.category), description: body.description, urgency: body.urgent ? 'urgent' : 'normal',
+      ...(body.for_tabno ? { for_tabno: body.for_tabno } : {}),
+    },
+  }))
 
 type Action = 'take' | 'done' | 'reject'
 const NEXT: Record<Action, RequestStatus> = { take: 'in_progress', done: 'done', reject: 'rejected' }

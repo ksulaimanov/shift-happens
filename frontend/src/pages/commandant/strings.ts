@@ -158,6 +158,7 @@ export const ru: Dict = {
   'commandant.state.occupied': 'Занята, смена не указана',
   'commandant.state.pending': 'Ожидает подтверждения',
   'commandant.state.repair': 'Ремонт',
+  'commandant.badge.notArrived': 'Не прибыл',
   'commandant.shift.day': 'Дневная',
   'commandant.shift.night': 'Ночная',
 
@@ -405,6 +406,7 @@ export const ky: Dict = {
   'commandant.state.occupied': 'Ээленген, смена көрсөтүлгөн эмес',
   'commandant.state.pending': 'Бекитүүнү күтүүдө',
   'commandant.state.repair': 'Ремонт',
+  'commandant.badge.notArrived': 'Келбеди',
   'commandant.shift.day': 'Күндүзгү',
   'commandant.shift.night': 'Түнкү',
 

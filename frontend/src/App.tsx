@@ -14,13 +14,14 @@ const HOME: Partial<Record<Role, ComponentType>> = {
   manager: Manager,
   worker: Worker,
   instructor: Instructor,
+  foreman: Foreman,
 }
 
 function Router() {
   const { user } = useAuth()
   if (!user) return <Login />
-  const Home = HOME[user.role] ?? Foreman // роли без своих экранов (мастер смены) видят экран-пояснение
-  return <Home />
+  const Home = HOME[user.role]
+  return Home ? <Home /> : null
 }
 
 export default function App() {
