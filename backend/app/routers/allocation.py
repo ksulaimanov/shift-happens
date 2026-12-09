@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 import openpyxl
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 import allocation as alloc
@@ -164,6 +165,24 @@ async def upload_shift_wave(
                 "Повторная загрузка того же списка не нужна."
             ]})
 
+    # Волна старше уже загруженной: не ошибка (загрузка идёт), но расселение
+    # считается от текущего состояния, и коменданту стоит об этом знать.
+    warnings = []
+    last_loaded = (
+        db.query(func.max(AllocationRun.run_date)).filter(AllocationRun.wave_file.is_not(None)).scalar()
+        if arrivals else None
+    )
+    if last_loaded is not None and run_date < last_loaded:
+        warnings.append({
+            "code": "WAVE_OUT_OF_ORDER",
+            "message": (
+                f"Волна с заездом {run_date.strftime('%d.%m.%Y')} загружена после волны с заездом "
+                f"{last_loaded.strftime('%d.%m.%Y')}: списки лучше загружать по порядку дат. "
+                "Загрузка выполнена, проверьте расселение."
+            ),
+            "params": {"loaded_check_in": last_loaded.isoformat(), "new_check_in": run_date.isoformat()},
+        })
+
     assignments, unplaced, notifications = alloc.allocate(arrivals, departures, state)
 
     run = save_allocation_result(
@@ -177,6 +196,7 @@ async def upload_shift_wave(
         "departures": len(departures),
         "placed": len(assignments),
         "unplaced": len(unplaced),
+        "warnings": warnings,
     }
 
 
@@ -190,7 +210,7 @@ def get_latest_allocation_run(
     видели результат, не загружая файл заново (базовый прогон seed без файла не считается)."""
     run = db.query(AllocationRun).filter(AllocationRun.wave_file.is_not(None)).order_by(AllocationRun.id.desc()).first()
     if run is None:
-        raise HTTPException(status_code=404, detail="Списки на вахту ещё не загружались")
+        return None  # до первой загрузки — 200 и null, а не ошибка
     return _run_payload(db, run, _effective_camp(current_user, camp))
 
 

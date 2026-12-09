@@ -110,7 +110,7 @@ def test_duplicate_tabno_prevents_any_upload(client):  # noqa: F811
     assert resp.status_code == 400
 
     latest = client.get("/api/allocation/latest", headers=headers)
-    assert latest.status_code == 404  # ни одного прогона с файлом так и не появилось
+    assert latest.status_code == 200 and latest.json() is None  # ни одного прогона с файлом так и не появилось
 
 
 # ---------------------------------------------------------------------------
