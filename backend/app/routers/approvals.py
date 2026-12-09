@@ -8,12 +8,14 @@ HTTP-слой тонкий: вся логика подбора альтерна�
 
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.dependencies import require_role
-from app.models import Bed, Building, Employee, Room, Stay, User
+from app.models import Bed, Building, Employee, Room, Stay, User, WorkerNotification
 from app.services.allocation_adapter import approve_stay, load_state_from_db, reject_stay
 
 router = APIRouter(prefix="/api/approvals", tags=["approvals"])
@@ -138,6 +140,17 @@ def approve(
     _ensure_commandant_owns_stay(db, current_user, stay)
 
     updated = approve_stay(db, stay_id, approved_by=current_user.tabno)
+
+    bed_info = _bed_info(db, updated.bed_id)
+    bed_code = bed_info["bed_code"] if bed_info else "—"
+    db.add(WorkerNotification(
+        tabno=updated.tabno,
+        kind="stay_approved",
+        text=f"Комендант подтвердил ваше размещение: {bed_code}",
+        payload=json.dumps({"stay_id": updated.id, "bed_code": bed_code}),
+    ))
+    db.commit()
+
     return {"stay_id": updated.id, "approval_status": updated.approval_status}
 
 
@@ -163,6 +176,13 @@ def reject(
             .filter(Bed.id == new_stay.bed_id)
             .first()
         )
+        db.add(WorkerNotification(
+            tabno=new_stay.tabno,
+            kind="stay_rejected",
+            text=f"Комендант отклонил прежнее размещение, предложена новая койка: {bed_code}",
+            payload=json.dumps({"stay_id": new_stay.id, "bed_code": bed_code}),
+        ))
+        db.commit()
         return {
             "stay_id": new_stay.id,
             "bed_code": bed_code,
@@ -171,4 +191,11 @@ def reject(
             "approval_status": new_stay.approval_status,
         }
 
+    db.add(WorkerNotification(
+        tabno=unplaced.tabno,
+        kind="stay_rejected",
+        text="Комендант отклонил ваше размещение — свободного места не нашлось, уточните у коменданта",
+        payload=json.dumps({"code": unplaced.code, "reason": unplaced.reason}),
+    ))
+    db.commit()
     return {"unplaced": {"code": unplaced.code, "reason": unplaced.reason}}
