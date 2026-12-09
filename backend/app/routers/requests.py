@@ -100,11 +100,13 @@ def _serialize(db: Session, r: RequestTicket) -> dict:
         .order_by(RequestStatusEvent.created_at.asc())
         .all()
     )
+    fio_by_tabno = dict(db.query(User.tabno, User.fio).filter(User.tabno.in_({e.changed_by for e in events if e.changed_by})))
     history = [
         {
             "status": e.status,
             "comment": e.comment,
             "changed_by": e.changed_by,
+            "changed_by_fio": fio_by_tabno.get(e.changed_by),
             "created_at": e.created_at,
         }
         for e in events

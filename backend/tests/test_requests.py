@@ -257,6 +257,7 @@ def test_allowed_transition_updates_status_history_and_notifies(client):
     assert event["status"] == "in_progress"
     assert event["comment"] == "Придём после обеда"
     assert event["changed_by"] == "9001"
+    assert event["changed_by_fio"] == "Нурланов Эрлан (комендант Пионерского лагеря)"
 
     notif_resp = client.get("/api/me/notifications", headers=worker_headers)
     assert notif_resp.status_code == 200, notif_resp.text
