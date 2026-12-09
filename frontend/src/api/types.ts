@@ -57,3 +57,16 @@ export type InstructorSession = {
   session_type: string; capacity: number; booked: number
 }
 export type RosterItem = { booking_id: number; tabno: string; fio: string; attended: boolean | null }
+
+// Заявки на обслуживание и уведомления (контракт: docs/frontend-needs.md)
+export type RequestCategory = 'plumbing' | 'electricity' | 'heating' | 'door_lock' | 'furniture' | 'other'
+export type RequestStatus = 'new' | 'in_progress' | 'done' | 'rejected'
+export type RequestEvent = { at: string; status: RequestStatus; by: string; comment: string | null }
+export type MaintenanceRequest = {
+  id: number; camp: string; room_number: string; corpus: string
+  author: { tabno: string; fio: string }
+  category: RequestCategory; description: string; urgent: boolean
+  status: RequestStatus; assignee: string | null; comment: string | null
+  created_at: string; history: RequestEvent[]
+}
+export type AppNotification = { id: number; code: string; text: string; read: boolean; created_at: string; request_id: number | null }
