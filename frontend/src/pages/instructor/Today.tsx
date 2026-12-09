@@ -8,7 +8,7 @@ import { fmtDate } from '../../i18n/date'
 // Запасная дата, если расписание недоступно: DEMO_TODAY бэкенда. Обычно «сегодня» = первый день /api/sport/schedule.
 const DEMO_TODAY = '2026-12-10'
 
-export default function Today() {
+export default function Today({ bump }: { bump?: number }) {
   const { t } = useT()
   const [today, setToday] = useState<string | null>(null)
   const [sessions, setSessions] = useState<InstructorSession[] | null>(null)
@@ -40,6 +40,10 @@ export default function Today() {
       setRoster(await api<RosterItem[]>(`/api/sport/sessions/${s.session_id}/roster?date=${date}`))
     } catch (e) { setRosterError(errorText(e)) }
   }, [])
+
+  // Живое событие (запись/отметка посещения) или запасной опрос: обновляем список занятий и открытый ростер
+  useEffect(() => { if (bump) void load() }, [bump, load])
+  useEffect(() => { if (bump && sel && today) void loadRoster(sel, today) }, [bump, sel, today, loadRoster])
 
   const pick = (s: InstructorSession) => {
     setSel(s); setRoster(null); setMarkError('')

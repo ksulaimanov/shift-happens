@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './approvals.css'
 import './commandant.css'
 import { api, errorText, notifyDataChanged } from '../../api/client'
@@ -25,12 +25,15 @@ function Bed({ bed, note }: { bed: BedInfo; note: string | null }) {
   )
 }
 
-export default function ApprovalsTab({ notice }: { notice?: string | null }) {
+export default function ApprovalsTab({ notice, bump }: { notice?: string | null; bump?: number }) {
   const { t } = useT()
   const { data, error, loading, reload } = useLoad<Approval[]>('/api/approvals')
   const [busyId, setBusyId] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [notes, setNotes] = useState<string[]>([])
+
+  // Живое событие (решение по размещению, ремонт комнаты) или запасной опрос: список свежий без ручного «Обновить»
+  useEffect(() => { if (bump) void reload() }, [bump, reload])
 
   async function act(a: Approval, kind: 'approve' | 'reject') {
     setBusyId(a.stay_id)

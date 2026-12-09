@@ -8,7 +8,7 @@ import { fmtDate, weekday } from './format'
 const CANCELLED = 'отменён'
 const key = (sessionId: number, date: string) => `${sessionId}|${date}`
 
-export default function Sport() {
+export default function Sport({ refreshKey = 0 }: { refreshKey?: number }) {
   const { t } = useT()
   const [schedule, setSchedule] = useState<ScheduleItem[] | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
@@ -26,6 +26,8 @@ export default function Sport() {
 
   const reload = useCallback(() => { load().then(() => setError('')).catch((e) => setError(errorText(e))) }, [load])
   useEffect(reload, [reload])
+  // Живое событие (запись/отмена, отметка посещения) или опрос: расписание и мои записи без ручного обновления
+  useEffect(() => { if (refreshKey) void reload() }, [refreshKey, reload])
 
   // Действие + обновление расписания и записей; ошибки API (нет мест, дубль) приходят с сервера.
   const act = async (k: string, run: () => Promise<unknown>) => {

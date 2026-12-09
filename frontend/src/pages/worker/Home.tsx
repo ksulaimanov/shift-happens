@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useT, tdata } from '../../i18n'
 import { Alert, Button, Card, Loading, SectionTitle } from '../../components'
 import { fmtDate } from './format'
@@ -8,9 +9,11 @@ function Row({ label, value }: { label: string; value: string | null | undefined
   return <div className="w-row"><dt>{label}</dt><dd>{value || t('worker.notSet')}</dd></div>
 }
 
-export default function Home() {
+export default function Home({ refreshKey = 0 }: { refreshKey?: number }) {
   const { t } = useT()
   const { me, error, reload } = useMe()
+  // Живое событие (решение по размещению, отметка о прибытии) или опрос: карточки без перезагрузки страницы
+  useEffect(() => { if (refreshKey) void reload() }, [refreshKey, reload])
   if (error) return <div className="ui-stack"><Alert>{error}</Alert><Button variant="outline" block onClick={reload}>{t('worker.retry')}</Button></div>
   if (!me) return <Loading>{t('worker.loading')}</Loading>
   const s = me.stay

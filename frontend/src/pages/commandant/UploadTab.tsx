@@ -15,17 +15,22 @@ import { RulesCheck } from './RulesCheck'
 
 type Stay = AllocationRun['stays'][number]
 
-export default function UploadTab({ notice, onReset }: { notice?: string | null; onReset: () => void }) {
+export default function UploadTab({ notice, onReset, bump }: { notice?: string | null; onReset: () => void; bump?: number }) {
   const { t } = useT()
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<{ upload: UploadResult | null; run: AllocationRun } | null>(null)
 
-  // Последняя загрузка (в том числе сделанная коллегой из другого лагеря): результат виден без повторной загрузки файла
+  // Последняя загрузка (в том числе сделанная коллегой из другого лагеря): результат виден без повторной загрузки файла.
+  // bump: живое событие wave_uploaded с другого устройства или запасной опрос — показываем свежий прогон без перезагрузки страницы.
   useEffect(() => {
-    api<AllocationRun | null>('/api/allocation/latest').then((run) => { if (run) setResult((r) => r ?? { upload: null, run }) }, () => undefined)
-  }, [])
+    api<AllocationRun | null>('/api/allocation/latest').then((run) => {
+      if (!run) return
+      // Если прогон тот же (в т. ч. свежая загрузка этой вкладкой), не затираем карточку с итогами arrivals/departures
+      setResult((r) => (r && r.run.run_id === run.run_id ? r : { upload: null, run }))
+    }, () => undefined)
+  }, [bump])
 
   async function submit(e: FormEvent) {
     e.preventDefault()

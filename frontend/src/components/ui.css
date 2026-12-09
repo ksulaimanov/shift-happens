@@ -83,6 +83,10 @@
 .shell__tab[aria-current='page'] { background: var(--controls-primary); border-color: var(--controls-primary); color: var(--corp-white); }
 .shell__tab:focus-visible { outline: 2px solid var(--corp-orange); outline-offset: 2px; }
 .shell__user { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-body-sm); }
+.shell__live { flex: none; font-size: var(--fs-caption); font-weight: 500; white-space: nowrap; }
+.shell__live--online { color: var(--status-norma); }
+.shell__live--offline { color: var(--status-avariya); }
+.shell__live--connecting { color: var(--fg-secondary); }
 .shell__who { text-align: right; line-height: 1.25; font-weight: 500; }
 .shell__who small { display: block; color: var(--fg-secondary); font-size: var(--fs-caption); font-weight: 400; }
 .shell__main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: var(--sp-8); }
@@ -106,6 +110,7 @@
   .shell__nav { display: none; }
   .shell__user { margin-left: auto; gap: var(--sp-2); }
   .shell__who { display: none; }
+  .shell__live__suffix { display: none; }
   .shell__main { padding: var(--sp-4) var(--sp-4) 96px; }
   .shell--single .shell__main { padding-bottom: var(--sp-6); }
   .ui-stack { gap: var(--sp-4); }

@@ -18,7 +18,7 @@ const STATUSES: RequestStatus[] = ['new', 'in_progress', 'done', 'rejected']
 const TONE = { new: 'pending', in_progress: 'neutral', done: 'norma', rejected: 'neutral' } as const
 const isOpen = (r: MaintenanceRequest) => r.status === 'new' || r.status === 'in_progress'
 
-export default function RequestsTab({ onCount, onRepaired, focusId }: { onCount: (n: number) => void; onRepaired: (r: RoomRepairResult) => void; focusId?: number | null }) {
+export default function RequestsTab({ onCount, onRepaired, focusId, bump }: { onCount: (n: number) => void; onRepaired: (r: RoomRepairResult) => void; focusId?: number | null; bump?: number }) {
   const { t } = useT()
   // Комнаты на ремонте: из шахматных данных, чтобы пометить заявки, комнату которых уже вывели из работы
   const { data: occ } = useLoad<Occupancy>('/api/occupancy')
@@ -47,7 +47,8 @@ export default function RequestsTab({ onCount, onRepaired, focusId }: { onCount:
       setLoading(false)
     }
   }, [onCount])
-  useEffect(() => { void reload() }, [reload])
+  // Живое событие (новая/изменённая заявка, ремонт комнаты) или запасной опрос — подключается к bump
+  useEffect(() => { void reload() }, [reload, bump])
 
   // Переход с шахматки по ссылке #requests/<id>: раскрыть заявку и показать её
   const focused = useRef<number | null>(null)

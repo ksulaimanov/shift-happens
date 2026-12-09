@@ -16,7 +16,7 @@ import { useLoad } from './useLoad'
 type Tr = ReturnType<typeof useT>['t']
 
 /** Шахматка коек: корпус, этаж, комната, койка. Руководитель передаёт camps и переключает лагерь. */
-export default function ChessTab({ camps, onOpenRequest }: { camps?: string[]; onOpenRequest?: (id: number) => void }) {
+export default function ChessTab({ camps, onOpenRequest, bump }: { camps?: string[]; onOpenRequest?: (id: number) => void; bump?: number }) {
   const { t } = useT()
   const { user } = useAuth()
   const [camp, setCamp] = useState(camps?.[0] ?? '')
@@ -27,6 +27,9 @@ export default function ChessTab({ camps, onOpenRequest }: { camps?: string[]; o
   const panel = useRef<HTMLElement>(null)
   const day = useOccDate()
   const { data, error, loading, reload } = useLoad<RawOccupancy>(occPath(day, camps ? camp : undefined))
+
+  // Живое событие (заезд/решение/ремонт/отметка о прибытии) или запасной опрос: шахматка обновляется без перехода по вкладкам
+  useEffect(() => { if (bump) void reload() }, [bump, reload])
 
   const model = useMemo(() => (data ? normalizeRooms(data) : null), [data])
   const shown = model?.corpora.filter((c) => corpus === 'all' || c.corpus === corpus) ?? []

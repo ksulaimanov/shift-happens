@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import '../commandant/commandant.css'
 import { Alert, AppShell, Button, Loading, SectionTitle, StatCard, useTab } from '../../components'
 import type { BuildingOccupancy, Occupancy } from '../../api/types'
+import { useLiveEvents, type LiveEventType } from '../../hooks/useLiveEvents'
 import { useT } from '../../i18n'
 import ChessTab from '../commandant/ChessTab'
 import { LatestUnplaced } from '../commandant/LatestUnplaced'
@@ -14,6 +15,9 @@ import { useLoad } from '../commandant/useLoad'
 
 const CAMPS = ['Пионерский лагерь', 'Лагерь 2700']
 
+// Руководитель видит оба лагеря — живые события из обоих влияют на обе вкладки
+const RELEVANT: LiveEventType[] = ['wave_uploaded', 'approval_decided', 'repair_started', 'repair_returned', 'arrival_marked', 'demo_reset', 'poll']
+
 type Key = 'total_beds' | 'occupied' | 'pending' | 'free'
 const sum = (bs: BuildingOccupancy[], k: Key) => bs.reduce((s, b) => s + b[k], 0)
 
@@ -23,11 +27,12 @@ function split(bs: BuildingOccupancy[], k: Key) {
   return camps.map((c) => `${c}: ${sum(bs.filter((b) => b.camp === c), k)}`).join('; ')
 }
 
-function Overview() {
+function Overview({ bump }: { bump: number }) {
   const { t } = useT()
   const day = useOccDate()
   const { data, error, loading, reload } = useLoad<Occupancy>(occPath(day))
   const [notice, setNotice] = useState<string | null>(null)
+  useEffect(() => { if (bump) void reload() }, [bump, reload])
   const bs = data?.buildings ?? []
   return (
     <div className="ui-stack">
@@ -65,10 +70,13 @@ export default function Manager() {
     { key: 'chess', label: t('manager.tab.chess') },
   ]
   const [tab, setTab] = useTab(NAV)
+  const [bump, setBump] = useState(0)
+  const onLiveEvent = useCallback((type: LiveEventType) => { if (RELEVANT.includes(type)) setBump((n) => n + 1) }, [])
+  const live = useLiveEvents(onLiveEvent)
   return (
-    <AppShell nav={NAV} active={tab} onChange={setTab}>
-      {tab === 'overview' && <Overview />}
-      {tab === 'chess' && <ChessTab camps={CAMPS} />}
+    <AppShell nav={NAV} active={tab} onChange={setTab} live={live}>
+      {tab === 'overview' && <Overview bump={bump} />}
+      {tab === 'chess' && <ChessTab camps={CAMPS} bump={bump} />}
     </AppShell>
   )
 }

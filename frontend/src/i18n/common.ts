@@ -32,6 +32,12 @@ export const ru: Dict = {
   'table.empty': 'Нет данных',
   'ui.scrollHint': 'Прокрутите таблицу вправо',
 
+  'live.online': 'В сети',
+  'live.onlineSuffix': 'обновлено {time}',
+  'live.offline': 'Нет связи',
+  'live.offlineSuffix': 'повторное подключение',
+  'live.connecting': 'Подключение…',
+
   'error.http.401': 'Сессия истекла или данные входа неверны',
   'error.http.403': 'Недостаточно прав для этого действия',
   'error.http.404': 'Запись не найдена',
@@ -112,6 +118,12 @@ export const ky: Dict = {
   'state.retry': 'Кайталоо',
   'table.empty': 'Маалымат жок',
   'ui.scrollHint': 'Таблицаны оңго жылдырыңыз',
+
+  'live.online': 'Тармакта',
+  'live.onlineSuffix': 'жаңырды {time}',
+  'live.offline': 'Байланыш жок',
+  'live.offlineSuffix': 'кайра туташуу',
+  'live.connecting': 'Туташуу…',
 
   'error.http.401': 'Сессия токтоду же кирүү маалыматтары туура эмес',
   'error.http.403': 'Бул аракет үчүн укук жетишсиз',

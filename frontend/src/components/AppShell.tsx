@@ -1,10 +1,28 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import logo from '../assets/logo.svg'
 import { useAuth } from '../auth'
+import type { LiveState } from '../hooks/useLiveEvents'
 import { tdata, useT } from '../i18n'
 import { LangSwitch } from './LangSwitch'
 import { useScrollHint } from './scrollHint'
 import { Button } from './ui'
+
+const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+
+/** Индикатор живых обновлений: «В сети · обновлено 14:32» («Норма») либо «Нет связи · повторное подключение» («Авария»). На телефоне подпись после «·» скрывается, чтобы не ломать шапку. */
+function LiveIndicator({ live }: { live: LiveState }) {
+  const { t } = useT()
+  if (live.status === 'offline') {
+    return <span className="shell__live shell__live--offline">{t('live.offline')}<span className="shell__live__suffix"> · {t('live.offlineSuffix')}</span></span>
+  }
+  if (live.status === 'connecting' && !live.updatedAt) return <span className="shell__live shell__live--connecting">{t('live.connecting')}</span>
+  return (
+    <span className="shell__live shell__live--online">
+      {t('live.online')}
+      <span className="shell__live__suffix"> · {t('live.onlineSuffix', { time: live.updatedAt ? hm(live.updatedAt) : '—' })}</span>
+    </span>
+  )
+}
 
 export type NavItem = { key: string; label: string; short?: string; icon?: ReactNode } // short: короткая подпись для нижней навигации телефона
 
@@ -22,12 +40,13 @@ export function useTab(items: NavItem[]): [string, (key: string) => void, string
 }
 
 /** Каркас страницы роли: шапка с вкладками на десктопе, нижняя навигация на телефоне. */
-export function AppShell({ nav, active, onChange, mobile, headerExtra, children }: {
+export function AppShell({ nav, active, onChange, mobile, headerExtra, live, children }: {
   nav: NavItem[]
   active: string
   onChange: (key: string) => void
   mobile?: boolean
   headerExtra?: ReactNode // слот в шапке перед именем: колокольчик уведомлений и т. п.
+  live?: LiveState // статус живых обновлений (useLiveEvents): показывается перед headerExtra
   children: ReactNode
 }) {
   const { user, logout } = useAuth()
@@ -46,6 +65,7 @@ export function AppShell({ nav, active, onChange, mobile, headerExtra, children 
           ))}
         </nav>
         <div className="shell__user">
+          {live && <LiveIndicator live={live} />}
           {headerExtra}
           <span className="shell__who">{user?.fio}<small>{[tdata('role', user?.role ?? ''), user?.camp ? tdata('camp', user.camp) : t('shell.bothCamps')].join(' · ')}</small></span>
           <LangSwitch />
