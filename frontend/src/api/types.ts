@@ -1,0 +1,55 @@
+// Контракт API (backend/app/routers/*). Даты приходят строками ISO (YYYY-MM-DD).
+
+export type Role = 'worker' | 'commandant' | 'instructor' | 'manager' | 'foreman'
+
+export type LoginResponse = { tabno: string; fio: string; role: Role; camp: string | null; access_token: string }
+
+export type Stay = {
+  room_number: string; bed_code: string; corpus: string; camp: string; check_in: string; check_out: string
+}
+export type Me = {
+  tabno: string; fio: string; role: Role; camp: string | null
+  department: string | null; position: string | null; shift: string | null; wave_group: string | null
+  stay: Stay | null
+}
+
+// Расселение
+export type UploadResult = { run_id: number; arrivals: number; departures: number; placed: number; unplaced: number }
+export type AllocStay = {
+  stay_id: number; tabno: string; fio: string; bed_code: string; room_number: string; corpus: string; camp: string
+  assignment_type: string; temp_reason: string | null; approval_status: string; reason: string | null
+}
+export type UnplacedItem = { tabno: string; fio: string; code: string; reason: string }
+export type AllocationRun = {
+  run_id: number; wave_file: string | null; run_date: string
+  stays: AllocStay[]; unplaced: UnplacedItem[]
+  kpi: { placed: number; pending: number; unplaced: number }
+}
+export type Approval = Omit<AllocStay, 'approval_status'> & { check_in: string; check_out: string }
+// approve: {stay_id, approval_status}; reject: новое предложение либо {unplaced}
+export type RejectResult =
+  | { stay_id: number; bed_code: string; room_number: string; corpus: string; approval_status: string }
+  | { unplaced: { code: string; reason: string } }
+export type BuildingOccupancy = {
+  corpus: string; camp: string; total_beds: number; occupied: number; pending: number; free: number
+  under_repair_rooms: number; under_repair_beds: number
+}
+export type Occupancy = {
+  buildings: BuildingOccupancy[]
+  rooms: { room_number: string; corpus: string; status: string; female_floor: boolean; residents: { tabno: string; fio: string; approval_status: string }[] }[]
+}
+
+// Спорт
+export type ScheduleItem = {
+  date: string; weekday: string; start_time: string; end_time: string; facility_name: string
+  session_type: string; capacity: number; booked: number; free: number; session_id: number
+}
+export type Booking = {
+  id: number; session_id: number; facility_name: string; date: string; start_time: string; end_time: string
+  status: string; attended: boolean | null
+}
+export type InstructorSession = {
+  session_id: number; facility_name: string; start_time: string; end_time: string
+  session_type: string; capacity: number; booked: number
+}
+export type RosterItem = { booking_id: number; tabno: string; fio: string; attended: boolean | null }
