@@ -62,7 +62,9 @@ TEST_USERS = [
     ("1004", "1237", "worker", "Үсөнов Медер", CAMP_PIONEER),
     ("9001", "2345", "commandant", "Нурланов Эрлан (комендант Пионерского лагеря)", CAMP_PIONEER),
     ("9005", "2346", "commandant", "Жумабекова Айгуль (комендант Лагеря 2700)", CAMP_2700),
-    ("9002", "3456", "foreman", "Сыдыкова Жаркын (мастер смены)", CAMP_PIONEER),
+    # ЗИФ/Дневная — подразделение с наибольшим числом людей в Пионерском лагере
+    # в дневную смену (92 из data/source/сотрудники.csv) — бригада мастера.
+    ("9002", "3456", "foreman", "Сыдыкова Жаркын (мастер смены, ЗИФ)", CAMP_PIONEER, "ЗИФ", "Дневная"),
     ("9003", "4567", "instructor", "Осмонов Медер (инструктор, Пионерский лагерь)", CAMP_PIONEER),
     ("9006", "4568", "instructor", "Исаев Нурлан (инструктор, Лагерь 2700)", CAMP_2700),
     ("9004", "5678", "manager", "Асанов Бакыт (руководитель, оба лагеря)", None),
@@ -258,8 +260,13 @@ def _seed_sport(session: Session, data_dir: Path) -> None:
 def _seed_users(session: Session) -> None:
     if session.query(User).count() > 0:
         return
-    for tabno, pin, role, fio, camp in TEST_USERS:
-        session.add(User(tabno=tabno, pin_hash=_hash_pin(pin), role=role, fio=fio, camp=camp))
+    for row in TEST_USERS:
+        tabno, pin, role, fio, camp = row[:5]
+        department, shift = (row[5], row[6]) if len(row) > 5 else (None, None)
+        session.add(User(
+            tabno=tabno, pin_hash=_hash_pin(pin), role=role, fio=fio, camp=camp,
+            department=department, shift=shift,
+        ))
     session.flush()
 
 

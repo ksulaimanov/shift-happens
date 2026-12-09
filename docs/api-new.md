@@ -197,6 +197,109 @@
 - `GET /api/allocation/latest` до первой загрузки возвращает `200` и тело `null` вместо `404`.
 - `POST /api/shifts/upload`: в ответе всегда есть `warnings` (массив, может быть пустым). Если дата заезда загружаемой волны раньше последней загруженной: `{"code": "WAVE_OUT_OF_ORDER", "message": "…", "params": {"loaded_check_in": "2026-12-20", "new_check_in": "2026-12-12"}}`. Это предупреждение, загрузка выполняется.
 
+## Мастер (foreman) и живые события
+
+Контракт зафиксирован до реализации, формы ответов не меняются. Схема уже дополнена
+(`backend/app/models/orm.py`): `User.department`/`User.shift` (только у `foreman` —
+бригада = сотрудники того же `camp`+`department`+`shift`), `Stay.arrival_status`
+(`null` | `"arrived"` | `"not_arrived"`), `RequestTicket.filed_by_tabno` (таб. №
+мастера, если заявку подал он за сотрудника; `null` при самостоятельной подаче).
+Сид: мастер `9002` — бригада «ЗИФ»/«Дневная» в Пионерском лагере (92 человека,
+крупнейшее сочетание подразделение+смена в этом лагере).
+
+### `GET /api/foreman/brigade?date=` — роль `foreman`
+
+`date` необязателен, по умолчанию `DEMO_TODAY`.
+
+```json
+{
+  "date": "2026-12-10",
+  "on_site": [{"tabno": "1082", "fio": "Чотонов Мелис", "position": "…", "corpus": "П1",
+               "room_number": "П1-101", "bed_code": "П1-101-1", "check_out": "2026-12-16",
+               "arrival_status": null}],
+  "arriving": [{"tabno": "3001", "fio": "…", "check_in": "2026-12-12", "status": "pending",
+                "reason": "…", "corpus": "П4", "room_number": "П4-112", "bed_code": "П4-112-1",
+                "stay_id": 668, "arrival_status": null}],
+  "departing": [{"tabno": "…", "fio": "…", "check_out": "2026-12-16", "corpus": "П1",
+                 "room_number": "П1-101", "bed_code": "П1-101-1"}],
+  "counters": {"on_site": 11, "arriving": 3, "pending": 1, "unplaced": 1, "not_arrived": 0}
+}
+```
+
+`on_site` — бригада с активным `Stay` на `date` (`kind="Сотрудник"`, `check_in<=date<=check_out`).
+`arriving`/`departing` — заезды/выезды на 7 дней от `date` включительно. У `arriving`
+`status`: `"placed"` (`approval_status="approved"`), `"pending"` (`"pending_commandant"`)
+или `"unplaced"` (нет `Stay`, есть запись в `Notification` этой волны с кодом из
+unplaced-списка, `reason` = `Notification.message`). **Известное ограничение**: для
+unplaced-людей без записи в `сотрудники.csv` (совсем новых) бригаду определить негде
+(у `Notification` нет department/shift) — такие записи не попадают в `arriving`
+мастера, только в общий «не хватило мест» у коменданта; задокументировать в
+`docs/demo.md`, не блокирует демо на сид-данных.
+
+### `POST /api/foreman/arrivals/{stay_id}` — роль `foreman`
+
+```json
+{"status": "arrived", "comment": "необязательно"}
+```
+
+Только для `Stay` сотрудника своей бригады (`Stay.department`+`Stay.shift`+лагерь
+койки совпадают с бригадой) и только при `DEMO_TODAY >= Stay.check_in` (до дня
+заезда — `409 TOO_EARLY`). При `"not_arrived"` создаёт `Notification` коменданту
+лагеря (`code: "BRIGADE_NOT_ARRIVED"`). Ответ `200`: `{"stay_id": 668, "arrival_status": "not_arrived"}`.
+Ошибки: `404 NOT_FOUND`, `403 FOREIGN_BRIGADE`, `409 TOO_EARLY`.
+
+`arrival_status` виден и в `GET /api/occupancy` → `residents[]`, и в шахматке.
+
+### Заявки за бригаду
+
+`POST /api/requests` получает необязательное поле `for_tabno` (только для роли
+`foreman`; у `worker` игнорируется/запрещено). Сервер проверяет, что `for_tabno` —
+сотрудник бригады мастера с активным проживанием сегодня; `camp`/`room` берутся из
+его проживания, `author_tabno`/`author_fio` — его данные, `filed_by_tabno` — таб. №
+мастера. Ошибки: `403 FOREIGN_BRIGADE`, `409 NO_ACTIVE_STAY`.
+
+### `GET /api/foreman/requests` — роль `foreman`
+
+Заявки, у которых `camp` = лагерь мастера и `room` — одна из комнат, где сегодня
+живёт кто-то из бригады (не только заявки, поданные самими членами бригады — так
+видно и старые заявки по той же комнате). Форма ответа — массив объектов заявки,
+как в `GET /api/requests`.
+
+### Уведомления мастеру
+
+Переиспользуют `WorkerNotification` (получатель — любой `tabno`, не только
+вахтовик): `kind` `"brigade_unplaced"` (член бригады не разместился),
+`"brigade_stay_approved"`/`"brigade_stay_rejected"` (комендант решил по временному
+размещению члена бригады), `"brigade_request_done"` (заявка по комнате бригады
+сменила статус). Создаются рядом с существующими хуками в `approvals.py`/
+`requests.py`/при загрузке волны — туда же, где уже создаются `stay_approved`/
+`request_status_changed` для `worker`.
+
+### `GET /api/events?token=` — SSE, роль любая
+
+`EventSource` не умеет слать заголовки — токен передаётся в query. Ответ —
+`text/event-stream`, по одному событию на лагерь получателя (`manager` — все лагеря,
+остальные роли — только свой). Heartbeat `: ping\n\n` каждые 15 секунд, чтобы
+прокси/браузер не закрывали соединение по тайм-ауту.
+
+Формат события:
+```
+event: wave_uploaded
+data: {"camp": "Пионерский лагерь", "run_id": 7}
+
+```
+
+Типы событий (минимум): `wave_uploaded`, `approval_decided`, `repair_started`,
+`repair_returned`, `request_changed`, `booking_changed`, `attendance_marked`,
+`arrival_marked`, `demo_reset`. `demo_reset` уходит во все лагеря сразу (после
+`POST /api/admin/reset`). Шина — in-memory pub/sub в одном процессе (`publish(event_type, camp, payload)`);
+работает только при одном worker-процессе uvicorn — это и так единственный
+режим запуска в `run.sh`/`run.bat`, отдельно уточнять не нужно.
+
+Фронтенд переподключается сам при обрыве и не ждёт события дольше 30 секунд —
+это его часть контракта (поведение `EventSource` при сетевых сбоях), на бэкенде
+от этого ничего не требуется сверх самого потока.
+
 ## Файлы
 
 - Модели: `backend/app/models/orm.py` (`RequestTicket`, `RequestStatusEvent`, `WorkerNotification`), экспортированы из `backend/app/models/__init__.py`.

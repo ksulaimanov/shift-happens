@@ -120,6 +120,9 @@ class Stay(Base):
     approval_status: Mapped[str] = mapped_column(String(20), default="approved")
     approved_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # null — не отмечено (заезд ещё не наступил или мастер не отметил);
+    # "arrived" | "not_arrived" — отметка мастера бригады в день заезда и позже.
+    arrival_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), nullable=True)
     guest_id: Mapped[int | None] = mapped_column(ForeignKey("guests.id"), nullable=True)
     allocation_run_id: Mapped[int | None] = mapped_column(ForeignKey("allocation_runs.id"), nullable=True)
@@ -216,6 +219,9 @@ class RequestTicket(Base):
     status: Mapped[str] = mapped_column(String(16), default="new")  # new | in_progress | done | rejected
     assignee: Mapped[str | None] = mapped_column(String(128), nullable=True)
     commandant_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Если заявку подал мастер за сотрудника бригады — его таб. №; при самостоятельной
+    # подаче вахтовиком остаётся None (author_tabno = filed_by_tabno по смыслу).
+    filed_by_tabno: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
@@ -263,4 +269,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16))  # worker | commandant | foreman | instructor | manager
     fio: Mapped[str] = mapped_column(String(128))
     camp: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Только у foreman: подразделение и смена определяют его бригаду —
+    # сотрудники того же camp+department+shift. У остальных ролей не используется.
+    department: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    shift: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
