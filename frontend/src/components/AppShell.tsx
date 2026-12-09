@@ -3,7 +3,7 @@ import logo from '../assets/logo.svg'
 import { useAuth } from '../auth'
 import { Button } from './ui'
 
-export type NavItem = { key: string; label: string }
+export type NavItem = { key: string; label: string; icon?: ReactNode }
 
 /** Вкладка роли хранится в location.hash, чтобы переживать обновление страницы. */
 export function useTab(items: NavItem[]): [string, (key: string) => void] {
@@ -21,11 +21,12 @@ export function useTab(items: NavItem[]): [string, (key: string) => void] {
 }
 
 /** Каркас страницы роли: шапка с вкладками на десктопе, нижняя навигация на телефоне. */
-export function AppShell({ nav, active, onChange, mobile, children }: {
+export function AppShell({ nav, active, onChange, mobile, headerExtra, children }: {
   nav: NavItem[]
   active: string
   onChange: (key: string) => void
   mobile?: boolean
+  headerExtra?: ReactNode // слот в шапке перед именем: колокольчик уведомлений и т. п.
   children: ReactNode
 }) {
   const { user, logout } = useAuth()
@@ -41,6 +42,7 @@ export function AppShell({ nav, active, onChange, mobile, children }: {
           ))}
         </nav>
         <div className="shell__user">
+          {headerExtra}
           <span>{user?.fio}<small>{user?.camp ?? 'Оба лагеря'}</small></span>
           <Button variant="outline" size="small" onClick={logout}>Выйти</Button>
         </div>
@@ -48,7 +50,7 @@ export function AppShell({ nav, active, onChange, mobile, children }: {
       <main className="shell__main">{children}</main>
       <nav className="bottom-nav" aria-label="Разделы">
         {nav.map((n) => (
-          <button key={n.key} aria-current={n.key === active ? 'page' : undefined} onClick={() => onChange(n.key)}>{n.label}</button>
+          <button key={n.key} aria-current={n.key === active ? 'page' : undefined} onClick={() => onChange(n.key)}>{n.icon}<span>{n.label}</span></button>
         ))}
       </nav>
     </div>
