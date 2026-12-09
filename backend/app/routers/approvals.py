@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.dependencies import require_role
-from app.models import Bed, Building, Room, Stay, User
+from app.models import Bed, Building, Employee, Room, Stay, User
 from app.services.allocation_adapter import approve_stay, load_state_from_db, reject_stay
 
 router = APIRouter(prefix="/api/approvals", tags=["approvals"])
@@ -49,6 +49,43 @@ def _ensure_commandant_owns_stay(db: Session, user: User, stay: Stay) -> None:
         raise HTTPException(status_code=403, detail="Запись относится к другому лагерю")
 
 
+def _bed_info(db: Session, bed_id: int | None) -> dict | None:
+    if bed_id is None:
+        return None
+    row = (
+        db.query(Bed.bed_code, Room.room_number, Room.status, Building.code)
+        .join(Room, Bed.room_id == Room.id)
+        .join(Building, Room.building_id == Building.id)
+        .filter(Bed.id == bed_id)
+        .first()
+    )
+    if row is None:
+        return None
+    return {"bed_code": row[0], "room_number": row[1], "room_status": row[2], "corpus": row[3]}
+
+
+def _home_bed_id(db: Session, stay: Stay) -> int | None:
+    """Закреплённая койка: явная (переезд после ремонта) либо из справочника по таб. №."""
+    if stay.home_bed_id:
+        return stay.home_bed_id
+    emp = db.query(Employee).filter(Employee.tabno == stay.tabno).first()
+    if emp is None:
+        return None
+    bed = db.query(Bed).filter((Bed.primary_employee_id == emp.id) | (Bed.partner_employee_id == emp.id)).first()
+    return bed.id if bed else None
+
+
+def _previous_bed_id(db: Session, stay: Stay) -> int | None:
+    """Прежняя койка: где человек жил на предыдущей вахте (последнее более раннее проживание)."""
+    prev = (
+        db.query(Stay)
+        .filter(Stay.tabno == stay.tabno, Stay.id != stay.id, Stay.check_in < stay.check_in, Stay.kind == "Сотрудник")
+        .order_by(Stay.check_in.desc())
+        .first()
+    )
+    return prev.bed_id if prev else None
+
+
 @router.get("")
 def list_approvals(
     camp: str | None = None,
@@ -82,6 +119,9 @@ def list_approvals(
             "reason": stay.reason,
             "check_in": stay.check_in,
             "check_out": stay.check_out,
+            # откуда: прежняя койка (если жил раньше); home_bed — закреплённая койка по справочнику
+            "from_bed": _bed_info(db, _previous_bed_id(db, stay)),
+            "home_bed": _bed_info(db, _home_bed_id(db, stay)),
         })
     return result
 
