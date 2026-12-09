@@ -1,9 +1,14 @@
 /* Экраны инструктора (телефон, 375px). Только токены дизайн-системы. */
-.i-session { appearance: none; width: 100%; text-align: left; cursor: pointer; border: 0; background: var(--corp-white); border-radius: var(--radius-card); padding: var(--sp-4); min-height: 64px; display: flex; flex-direction: column; gap: var(--sp-2); font: inherit; color: var(--fg-primary); box-shadow: inset 0 0 0 1px var(--border-default); }
-.i-session[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--corp-yellow); background: var(--corp-yellow-soft); }
+.i-head { display: flex; flex-direction: column; gap: var(--sp-2); }
+.i-anchor { scroll-margin-top: calc(var(--sp-16) + var(--sp-2)); }
+.i-date { margin: 0; font-size: var(--fs-h4); font-weight: 500; line-height: var(--lh-h4); }
+.i-list { display: flex; flex-direction: column; gap: var(--sp-3); }
+.i-session { appearance: none; width: 100%; text-align: left; cursor: pointer; border: 0; background: var(--corp-white); border-radius: var(--radius-card); padding: var(--sp-4) var(--sp-5); min-height: 64px; display: flex; flex-direction: column; gap: var(--sp-2); font: inherit; color: var(--fg-primary); box-shadow: inset 0 0 0 1px var(--border-default); transition: background-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard); }
+.i-session:hover { box-shadow: inset 0 0 0 1px var(--corp-light-gray); }
+.i-session[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--corp-yellow); background: var(--corp-yellow-soft); }
 .i-session:focus-visible { outline: 2px solid var(--corp-orange); outline-offset: 2px; }
 .i-session__head { display: flex; justify-content: space-between; gap: var(--sp-3); align-items: baseline; }
-.i-session__time { font-family: var(--font-number); font-weight: 500; font-size: var(--fs-h4); }
+.i-session__time { font-family: var(--font-number); font-weight: 500; font-size: var(--fs-h4); white-space: nowrap; }
 .i-session__name { font-weight: 500; overflow-wrap: anywhere; }
 .i-meta { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .i-person { display: flex; flex-direction: column; gap: var(--sp-3); }

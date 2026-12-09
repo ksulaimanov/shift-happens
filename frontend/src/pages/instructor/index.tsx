@@ -1,10 +1,11 @@
 import { AppShell, useTab } from '../../components'
+import { useT } from '../../i18n'
 import Today from './Today'
 import './instructor.css'
 
-const NAV = [{ key: 'today', label: 'Занятия' }]
-
 export default function Instructor() {
-  const [tab, setTab] = useTab(NAV)
-  return <AppShell nav={NAV} active={tab} onChange={setTab} mobile><Today /></AppShell>
+  const { t } = useT()
+  const nav = [{ key: 'today', label: t('instructor.nav') }]
+  const [tab, setTab] = useTab(nav)
+  return <AppShell nav={nav} active={tab} onChange={setTab} mobile><Today /></AppShell>
 }

@@ -1,6 +1,48 @@
 import type { Dict } from '../../i18n'
 
 // Строки этой роли: ключи с префиксом instructor.*
-export const ru: Dict = {}
+export const ru: Dict = {
+  'instructor.nav': 'Занятия',
+  'instructor.today': 'Занятия на сегодня',
+  'instructor.noSessions.title': 'Занятий на сегодня нет',
+  'instructor.noSessions.text': 'В вашем лагере на сегодня занятия не запланированы.',
+  'instructor.booked': 'Записано {booked} из {capacity}',
+  'instructor.type.Секция': 'Секция',
+  'instructor.type.Свободное посещение': 'Свободное посещение',
+  'instructor.roster': 'Записавшиеся',
+  'instructor.rosterFor': '{name}, {time}',
+  'instructor.attendance': 'Посещаемость',
+  'instructor.attendanceValue': '{came} из {total}',
+  'instructor.attendanceCaption': 'Пришло {came}, не пришло {absent}, не отмечено {unmarked}',
+  'instructor.rosterEmpty.title': 'Никто не записан',
+  'instructor.rosterEmpty.text': 'На это занятие пока нет записей.',
+  'instructor.tabno': 'Таб. № {tabno}',
+  'instructor.came': 'Пришёл',
+  'instructor.absent': 'Не пришёл',
+  'instructor.unmarked': 'Не отмечен',
+  'instructor.loadError': 'Не удалось загрузить занятия',
+  'instructor.rosterError': 'Не удалось загрузить список записавшихся',
+}
 
-export const ky: Dict = {}
+export const ky: Dict = {
+  'instructor.nav': 'Сабактар',
+  'instructor.today': 'Бүгүнкү сабактар',
+  'instructor.noSessions.title': 'Бүгүн сабак жок',
+  'instructor.noSessions.text': 'Сиздин лагерде бүгүнкү күнгө сабактар пландаштырылган эмес.',
+  'instructor.booked': 'Жазылгандар {booked} / {capacity}',
+  'instructor.type.Секция': 'Секция',
+  'instructor.type.Свободное посещение': 'Эркин катышуу',
+  'instructor.roster': 'Жазылгандар',
+  'instructor.rosterFor': '{name}, {time}',
+  'instructor.attendance': 'Катышуу',
+  'instructor.attendanceValue': '{total} ичинен {came}',
+  'instructor.attendanceCaption': 'Келди {came}, келген жок {absent}, белгиленген жок {unmarked}',
+  'instructor.rosterEmpty.title': 'Эч ким жазылган эмес',
+  'instructor.rosterEmpty.text': 'Бул сабакка азырынча жазылгандар жок.',
+  'instructor.tabno': 'Таб. № {tabno}',
+  'instructor.came': 'Келди',
+  'instructor.absent': 'Келген жок',
+  'instructor.unmarked': 'Белгиленген жок',
+  'instructor.loadError': 'Сабактарды жүктөө мүмкүн болгон жок',
+  'instructor.rosterError': 'Жазылгандардын тизмесин жүктөө мүмкүн болгон жок',
+}
