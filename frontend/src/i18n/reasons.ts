@@ -40,6 +40,7 @@ export const ru: Dict = {
   'notification.request_status_changed': 'Статус вашей заявки №{request_id} изменён: {status}',
   'notification.booking_cancelled': 'Ваша запись на занятие отменена',
   'notification.room_repair': 'Ваша комната {room_number} поставлена на ремонт. Временное место в П4: {bed_code}, оно вступит в силу после подтверждения комендантом',
+  'notification.room_repair_no_bed': 'Ваша комната {room_number} поставлена на ремонт. Временное место в П4 пока не найдено, обратитесь к коменданту',
   'notification.room_returned': 'Комната {room_number} снова в работе. Вам предложена койка {bed_code}, она вступит в силу после подтверждения комендантом',
 }
 
@@ -81,6 +82,7 @@ export const ky: Dict = {
   'notification.request_status_changed': '№{request_id} арызыңыздын статусу өзгөрдү: {status}',
   'notification.booking_cancelled': 'Сабакка жазылууңуз жокко чыгарылды',
   'notification.room_repair': '{room_number} бөлмөңүз ремонтко коюлду. П4 корпусундагы убактылуу орун: {bed_code}, ал коменданттын бекитүүсүнөн кийин күчүнө кирет',
+  'notification.room_repair_no_bed': '{room_number} бөлмөңүз ремонтко коюлду. П4 корпусунда убактылуу орун азырынча табылган жок, коменданттан тактаңыз',
   'notification.room_returned': '{room_number} бөлмөсү кайра иштеп жатат. Сизге {bed_code} төшөгү сунушталды, ал коменданттын бекитүүсүнөн кийин күчүнө кирет',
 }
 
