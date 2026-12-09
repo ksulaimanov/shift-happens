@@ -145,6 +145,11 @@ class Notification(Base):
     fio: Mapped[str] = mapped_column(String(128))
     code: Mapped[str] = mapped_column(String(32))
     message: Mapped[str] = mapped_column(Text)
+    # Лагерь человека из строки Excel на момент создания уведомления — не
+    # резолвится через Employee (у новых сотрудников там ничего нет), чтобы
+    # фильтрация unplaced по camp в routers/allocation.py не текла между
+    # лагерями. Заполняется в allocation_adapter.py/allocation.py.
+    camp: Mapped[str | None] = mapped_column(String(32), nullable=True)
     bed_id: Mapped[int | None] = mapped_column(ForeignKey("beds.id"), nullable=True)
     stay_id: Mapped[int | None] = mapped_column(ForeignKey("stays.id"), nullable=True)
     allocation_run_id: Mapped[int | None] = mapped_column(ForeignKey("allocation_runs.id"), nullable=True)
