@@ -113,6 +113,7 @@ class Stay(Base):
     placement_type: Mapped[str] = mapped_column(String(16), default="permanent")
     temp_reason: Mapped[str | None] = mapped_column(String(16), nullable=True)
     home_bed_id: Mapped[int | None] = mapped_column(ForeignKey("beds.id"), nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)  # объяснение выбора из Assignment.reason
     # approved | pending_commandant | rejected — подтверждает комендант, не руководитель.
     approval_status: Mapped[str] = mapped_column(String(20), default="approved")
     approved_by: Mapped[str | None] = mapped_column(String(16), nullable=True)

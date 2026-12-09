@@ -110,7 +110,7 @@ def save_allocation_result(
         session.add(Stay(
             bed_id=bed.id, tabno=a.tabno, fio=a.fio, gender=a.gender, department=a.department,
             position=a.position, shift=a.shift, kind="Сотрудник", check_in=a.check_in, check_out=a.check_out,
-            placement_type=a.assignment_type, temp_reason=a.temp_reason,
+            placement_type=a.assignment_type, temp_reason=a.temp_reason, reason=a.reason,
             approval_status=a.approval_status,
             home_bed_id=home_bed.id if home_bed else None, allocation_run_id=run.id,
         ))
@@ -177,7 +177,7 @@ def reject_stay(session: Session, state: alloc.State, stay_id: int) -> tuple[Sta
             department=new_assignment.department, position=new_assignment.position, shift=new_assignment.shift,
             kind="Сотрудник", check_in=new_assignment.check_in, check_out=new_assignment.check_out,
             placement_type=new_assignment.assignment_type, temp_reason=new_assignment.temp_reason,
-            approval_status=new_assignment.approval_status,
+            reason=new_assignment.reason, approval_status=new_assignment.approval_status,
             home_bed_id=home_bed.id if home_bed else None,
         )
         session.add(new_stay_row)
