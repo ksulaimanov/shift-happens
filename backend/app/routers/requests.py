@@ -1,13 +1,14 @@
 """Заявки на обслуживание комнаты (регламент). Контракт — docs/api-new.md.
 
-ШАГ 0: модели + рабочие заглушки нужной формы (простой happy path, без
-истории статусов и без уведомлений). Полная реализация — отдельная задача:
-переходы статусов 409 на недопустимых переходах, запись в
-RequestStatusEvent на каждую смену, создание WorkerNotification при смене
-статуса, тесты, демо-данные в seed.py.
+Полная реализация: переходы статусов (409 на недопустимых), запись каждой
+смены статуса в RequestStatusEvent, создание WorkerNotification автору
+заявки при каждой смене статуса. История переходов отдаётся в поле
+"history" объекта заявки (дополнение к контракту, см. docs/api-new.md).
 """
 
 from __future__ import annotations
+
+import json
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -17,7 +18,7 @@ from app.config import get_demo_today
 from app.db import get_db
 from app.dependencies import require_role
 from app.errors import ApiError
-from app.models import RequestTicket, Stay, User
+from app.models import RequestStatusEvent, RequestTicket, Stay, User, WorkerNotification
 
 router = APIRouter(prefix="/api", tags=["requests"])
 
@@ -31,6 +32,13 @@ CATEGORIES = {
 }
 
 STATUSES = ("new", "in_progress", "done", "rejected")
+
+STATUS_LABELS = {
+    "new": "новая",
+    "in_progress": "в работе",
+    "done": "выполнена",
+    "rejected": "отклонена",
+}
 
 # new -> in_progress/rejected; in_progress -> done/rejected; done/rejected — терминальные.
 ALLOWED_TRANSITIONS: dict[str, set[str]] = {
@@ -84,7 +92,22 @@ def _current_room(db: Session, tabno: str) -> tuple[str, str] | None:
     return (row[1], row[0]) if row else None
 
 
-def _serialize(r: RequestTicket) -> dict:
+def _serialize(db: Session, r: RequestTicket) -> dict:
+    events = (
+        db.query(RequestStatusEvent)
+        .filter(RequestStatusEvent.request_id == r.id)
+        .order_by(RequestStatusEvent.created_at.asc())
+        .all()
+    )
+    history = [
+        {
+            "status": e.status,
+            "comment": e.comment,
+            "changed_by": e.changed_by,
+            "created_at": e.created_at,
+        }
+        for e in events
+    ]
     return {
         "id": r.id,
         "camp": r.camp,
@@ -100,6 +123,7 @@ def _serialize(r: RequestTicket) -> dict:
         "commandant_comment": r.commandant_comment,
         "created_at": r.created_at,
         "updated_at": r.updated_at,
+        "history": history,
     }
 
 
@@ -137,7 +161,7 @@ def create_request(
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
-    return _serialize(ticket)
+    return _serialize(db, ticket)
 
 
 @router.get("/me/requests")
@@ -151,7 +175,7 @@ def my_requests(
         .order_by(RequestTicket.created_at.desc())
         .all()
     )
-    return [_serialize(r) for r in rows]
+    return [_serialize(db, r) for r in rows]
 
 
 @router.get("/requests")
@@ -170,7 +194,7 @@ def list_requests(
             raise ApiError(422, "BAD_STATUS", "Неизвестный статус заявки")
         query = query.filter(RequestTicket.status == status)
     rows = query.order_by(RequestTicket.created_at.desc()).all()
-    return [_serialize(r) for r in rows]
+    return [_serialize(db, r) for r in rows]
 
 
 @router.patch("/requests/{request_id}")
@@ -186,6 +210,11 @@ def patch_request(
     if current_user.camp and ticket.camp != current_user.camp:
         raise ApiError(403, "FOREIGN_CAMP", "Заявка относится к другому лагерю")
 
+    if body.assignee is not None:
+        ticket.assignee = body.assignee
+    if body.commandant_comment is not None:
+        ticket.commandant_comment = body.commandant_comment
+
     if body.status is not None:
         if body.status not in STATUSES:
             raise ApiError(422, "BAD_STATUS", "Неизвестный статус заявки")
@@ -195,12 +224,20 @@ def patch_request(
                 f"Переход «{ticket.status} → {body.status}» недопустим",
             )
         ticket.status = body.status
-    if body.assignee is not None:
-        ticket.assignee = body.assignee
-    if body.commandant_comment is not None:
-        ticket.commandant_comment = body.commandant_comment
+        db.add(RequestStatusEvent(
+            request_id=ticket.id,
+            status=ticket.status,
+            comment=ticket.commandant_comment,
+            changed_by=current_user.tabno,
+        ))
+        db.add(WorkerNotification(
+            tabno=ticket.author_tabno,
+            kind="request_status_changed",
+            text=f"Статус вашей заявки №{ticket.id} изменён: {STATUS_LABELS[ticket.status]}",
+            payload=json.dumps({"request_id": ticket.id, "status": ticket.status}),
+        ))
 
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
-    return _serialize(ticket)
+    return _serialize(db, ticket)
