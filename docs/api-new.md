@@ -140,6 +140,61 @@
 
 Новые поля в `rooms[]`: `floor` (этаж), `capacity` (мест в комнате). Новые поля в каждом `residents[]`: `bed_code`, `shift`, `check_in`, `check_out` (раньше были только `tabno`/`fio`/`approval_status`). Пустая комната — `"residents": []`.
 
+## Финальные дополнения (проверка правил, ремонт по заявке)
+
+Контракт зафиксирован до реализации, формы ответов не меняются.
+
+### `GET /api/checks?camp=` — роли `commandant` (только свой лагерь), `manager` (все, `camp` сужает)
+
+Проверка правил по всем проживаниям, включая ожидающие подтверждения.
+
+```json
+{
+  "checked_at": "2026-12-09T12:00:00Z", "camp": null, "stays_checked": 312,
+  "violations": [
+    {"code": "BED_OVERLAP", "bed_code": "П1-201-1", "room_number": "П1-201", "corpus": "П1", "camp": "Пионерский лагерь",
+     "people": [{"tabno": "1002", "fio": "Орозбеков Жаныбек", "shift": "Дневная", "check_in": "2026-12-05", "check_out": "2026-12-20"}]}
+  ]
+}
+```
+
+Коды нарушений: `BED_OVERLAP` (двое на одной койке в пересекающиеся даты), `SHIFT_MIX` (в комнате дневная и ночная смена одновременно), `GENDER_FLOOR` (женщина вне женского этажа П3 и вне временно женской комнаты П4, либо мужчина на женском этаже или во временно женской комнате), `REPAIR_ROOM` (проживание в комнате на ремонте), `FOREIGN_CAMP` (сотрудник живёт не в своём лагере). `bed_code` может быть `null` для нарушений уровня комнаты (`SHIFT_MIX`). Пустой список `violations` означает «нарушений нет».
+
+### `POST /api/requests/{id}/room-repair` — роль `commandant` (только своего лагеря)
+
+Ставит комнату заявки «на ремонте»; жильцам комнаты (проживания, у которых `check_out` не раньше сегодняшней даты демо) создаёт временные размещения в П4 (`temp_reason: "repair"`, `home_bed` = прежняя койка, `pending_commandant`), каждому вахтовику уведомление `kind: "room_repair"`. В историю заявки пишется событие с комментарием «Комната поставлена на ремонт» (статус заявки не меняется).
+
+```json
+{
+  "request": {"id": 6, "...": "объект заявки как в POST /api/requests, history обновлена"},
+  "room_number": "П1-201", "room_status": "на ремонте",
+  "moved": [{"stay_id": 55, "tabno": "1002", "fio": "Орозбеков Жаныбек", "bed_code": "П4-109-2"}],
+  "unplaced": [{"tabno": "1003", "fio": "…", "code": "NO_BED_IN_CAMP", "reason": "…", "reason_code": "repair_no_p4", "reason_params": {}}]
+}
+```
+
+Ошибки: `404 NOT_FOUND` (нет заявки или комнаты), `403 FOREIGN_CAMP`, `409 ROOM_ALREADY_ON_REPAIR`.
+
+### `PATCH /api/rooms/{room_number}/status` — роль `commandant` (только своего лагеря)
+
+Запрос `{"status": "работает"}` или `{"status": "на ремонте"}` (`room_number` в пути, например `П1-201`, кириллица кодируется как обычно). На «на ремонте» делает то же, что `room-repair`, но без заявки. На «работает» строит план возврата через `plan_returns` и создаёт для вернувшихся размещения на койки в этой комнате со статусом `pending_commandant`, уведомление `kind: "room_returned"`.
+
+```json
+{"room_number": "П1-201", "room_status": "работает", "moved": [], "unplaced": [],
+ "returns": [{"stay_id": 61, "tabno": "1002", "fio": "…", "from_bed": "П4-109-2", "to_bed": "П1-201-1"}]}
+```
+
+Для «на ремонте» массив `returns` пустой. Ошибки: `404 NOT_FOUND`, `403 FOREIGN_CAMP`, `422 BAD_STATUS`, `409 ROOM_ALREADY_ON_REPAIR` (уже на ремонте).
+
+Уведомления вахтовику (`GET /api/me/notifications`) получают `reason_code` `room_repair` (параметры `room_number`, `bed_code`) и `room_returned` (`room_number`, `bed_code`).
+
+### Поля, которые добавляются в существующие ответы
+
+- `history[]` заявки: рядом с `changed_by` поле `changed_by_fio` (строка, `null`, если пользователь не найден).
+- `GET /api/occupancy` → `rooms[]`: поле `repair_request_id` (id заявки, по которой комнату поставили на ремонт, иначе `null`).
+- `GET /api/allocation/latest` до первой загрузки возвращает `200` и тело `null` вместо `404`.
+- `POST /api/shifts/upload`: в ответе всегда есть `warnings` (массив, может быть пустым). Если дата заезда загружаемой волны раньше последней загруженной: `{"code": "WAVE_OUT_OF_ORDER", "message": "…", "params": {"loaded_check_in": "2026-12-20", "new_check_in": "2026-12-12"}}`. Это предупреждение, загрузка выполняется.
+
 ## Файлы
 
 - Модели: `backend/app/models/orm.py` (`RequestTicket`, `RequestStatusEvent`, `WorkerNotification`), экспортированы из `backend/app/models/__init__.py`.
