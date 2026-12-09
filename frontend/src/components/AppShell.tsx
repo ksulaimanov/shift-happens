@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import logo from '../assets/logo.svg'
 import { useAuth } from '../auth'
+import { hasKey, useT } from '../i18n'
+import { LangSwitch } from './LangSwitch'
+import { useScrollHint } from './scrollHint'
 import { Button } from './ui'
 
 export type NavItem = { key: string; label: string; icon?: ReactNode }
@@ -30,12 +33,16 @@ export function AppShell({ nav, active, onChange, mobile, headerExtra, children 
   children: ReactNode
 }) {
   const { user, logout } = useAuth()
+  const { t } = useT()
+  useScrollHint()
+  const single = nav.length < 2 // один раздел: вкладки и нижняя навигация только дублируют заголовок
+  const roleKey = `role.${user?.role}`
   return (
-    <div className={`shell${mobile ? ' shell--mobile' : ''}`}>
+    <div className={`shell${mobile ? ' shell--mobile' : ''}${single ? ' shell--single' : ''}`}>
       <header className="shell__header">
-        <img className="shell__logo" src={logo} alt="Альянс Алтын" />
-        <nav className="shell__nav" aria-label="Разделы">
-          {nav.map((n) => (
+        <img className="shell__logo" src={logo} alt={t('app.name')} />
+        <nav className="shell__nav" aria-label={t('nav.sections')}>
+          {!single && nav.map((n) => (
             <button key={n.key} className="shell__tab" aria-current={n.key === active ? 'page' : undefined} onClick={() => onChange(n.key)}>
               {n.label}
             </button>
@@ -43,16 +50,19 @@ export function AppShell({ nav, active, onChange, mobile, headerExtra, children 
         </nav>
         <div className="shell__user">
           {headerExtra}
-          <span className="shell__who">{user?.fio}<small>{user?.camp ?? 'Оба лагеря'}</small></span>
-          <Button variant="outline" size="small" onClick={logout}>Выйти</Button>
+          <span className="shell__who">{user?.fio}<small>{[hasKey(roleKey) ? t(roleKey) : user?.role, user?.camp ?? t('shell.bothCamps')].join(' · ')}</small></span>
+          <LangSwitch />
+          <Button variant="outline" size="small" onClick={logout}>{t('shell.logout')}</Button>
         </div>
       </header>
       <main className="shell__main">{children}</main>
-      <nav className="bottom-nav" aria-label="Разделы">
-        {nav.map((n) => (
-          <button key={n.key} aria-current={n.key === active ? 'page' : undefined} onClick={() => onChange(n.key)}>{n.icon}<span>{n.label}</span></button>
-        ))}
-      </nav>
+      {!single && (
+        <nav className="bottom-nav" aria-label={t('nav.sections')}>
+          {nav.map((n) => (
+            <button key={n.key} aria-current={n.key === active ? 'page' : undefined} onClick={() => onChange(n.key)}>{n.icon}<span>{n.label}</span></button>
+          ))}
+        </nav>
+      )}
     </div>
   )
 }
