@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends
 from app.db import Base, SessionLocal, engine
 from app.dependencies import require_role
 from app.models import User
+from app.services.events import publish
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -28,4 +29,5 @@ def reset_demo(
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as session:
         seed.seed_database(session)
+    publish("demo_reset", None, {})
     return {"status": "ok", "message": "Демо-данные сброшены к исходному состоянию"}

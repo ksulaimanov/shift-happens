@@ -8,6 +8,7 @@ HTTP-слой: разбор multipart-файла, проверки и сериа
 
 from __future__ import annotations
 
+import json
 import sys
 from collections import Counter
 from io import BytesIO
@@ -25,8 +26,10 @@ import allocation as alloc
 from app.config import get_demo_today
 from app.db import get_db
 from app.dependencies import require_role
-from app.models import AllocationRun, Bed, Building, Notification, Room, Stay, User
+from app.models import AllocationRun, Bed, Building, Notification, Room, Stay, User, WorkerNotification
 from app.services.allocation_adapter import load_state_from_db, save_allocation_result
+from app.services.brigade import find_foreman
+from app.services.events import publish
 from app.services.reasons import assignment_reason, unplaced_reason
 
 router = APIRouter(prefix="/api", tags=["allocation"])
@@ -189,6 +192,30 @@ async def upload_shift_wave(
         db, state, departures, assignments, notifications,
         wave_file=file.filename, run_date=run_date,
     )
+
+    # Член чьей-то бригады не разместился вообще — уведомляем мастера
+    # (department/shift/camp берём из строки Excel, а не из Stay — для
+    # unplaced строки Stay не существует).
+    arrivals_by_tabno = {p.tabno: p for p in arrivals}
+    for u in unplaced:
+        person = arrivals_by_tabno.get(u.tabno)
+        if person is None:
+            continue
+        brigade_foreman = find_foreman(db, person.camp, person.department, person.shift)
+        if brigade_foreman is None:
+            continue
+        db.add(WorkerNotification(
+            tabno=brigade_foreman.tabno,
+            kind="brigade_unplaced",
+            text=f"Сотрудник вашей бригады не разместился: {u.fio} ({u.tabno}) — {u.reason}",
+            payload=json.dumps({"tabno": u.tabno, "code": u.code, "reason": u.reason}),
+        ))
+    if unplaced:
+        db.commit()
+
+    camps = {p.camp for p in arrivals} | {p.camp for p in departures}
+    for wave_camp in camps:
+        publish("wave_uploaded", wave_camp, {"camp": wave_camp, "run_id": run.id})
 
     return {
         "run_id": run.id,

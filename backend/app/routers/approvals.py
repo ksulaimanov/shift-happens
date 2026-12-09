@@ -17,6 +17,8 @@ from app.db import get_db
 from app.dependencies import require_role
 from app.models import Bed, Building, Employee, Room, Stay, User, WorkerNotification
 from app.services.allocation_adapter import approve_stay, load_state_from_db, reject_stay
+from app.services.brigade import find_foreman
+from app.services.events import publish
 from app.services.reasons import assignment_reason, unplaced_reason
 
 router = APIRouter(prefix="/api/approvals", tags=["approvals"])
@@ -145,13 +147,23 @@ def approve(
 
     bed_info = _bed_info(db, updated.bed_id)
     bed_code = bed_info["bed_code"] if bed_info else "—"
+    camp = _stay_camp(db, updated.bed_id)
     db.add(WorkerNotification(
         tabno=updated.tabno,
         kind="stay_approved",
         text=f"Комендант подтвердил ваше размещение: {bed_code}",
         payload=json.dumps({"stay_id": updated.id, "bed_code": bed_code}),
     ))
+    brigade_foreman = find_foreman(db, camp, updated.department, updated.shift)
+    if brigade_foreman is not None:
+        db.add(WorkerNotification(
+            tabno=brigade_foreman.tabno,
+            kind="brigade_stay_approved",
+            text=f"Комендант подтвердил размещение сотрудника бригады {updated.fio} ({updated.tabno}): {bed_code}",
+            payload=json.dumps({"stay_id": updated.id, "tabno": updated.tabno, "bed_code": bed_code}),
+        ))
     db.commit()
+    publish("approval_decided", camp, {"stay_id": updated.id, "approval_status": updated.approval_status})
 
     return {"stay_id": updated.id, "approval_status": updated.approval_status}
 
@@ -167,6 +179,11 @@ def reject(
         raise HTTPException(status_code=404, detail="Запись о проживании не найдена")
     _ensure_commandant_owns_stay(db, current_user, stay)
 
+    # Захватываем бригаду отклоняемого проживания ДО reject_stay() — он удаляет
+    # исходную строку Stay, а для случая "совсем не нашлось места" новой взять негде.
+    orig_department, orig_shift = stay.department, stay.shift
+    orig_camp = _stay_camp(db, stay.bed_id)
+
     state = load_state_from_db(db)
     new_stay, unplaced = reject_stay(db, state, stay_id)
 
@@ -178,13 +195,26 @@ def reject(
             .filter(Bed.id == new_stay.bed_id)
             .first()
         )
+        camp = _stay_camp(db, new_stay.bed_id)
         db.add(WorkerNotification(
             tabno=new_stay.tabno,
             kind="stay_rejected",
             text=f"Комендант отклонил прежнее размещение, предложена новая койка: {bed_code}",
             payload=json.dumps({"stay_id": new_stay.id, "bed_code": bed_code}),
         ))
+        brigade_foreman = find_foreman(db, camp, new_stay.department, new_stay.shift)
+        if brigade_foreman is not None:
+            db.add(WorkerNotification(
+                tabno=brigade_foreman.tabno,
+                kind="brigade_stay_rejected",
+                text=(
+                    f"Комендант отклонил прежнее размещение сотрудника бригады {new_stay.fio} "
+                    f"({new_stay.tabno}), предложена новая койка: {bed_code}"
+                ),
+                payload=json.dumps({"stay_id": new_stay.id, "tabno": new_stay.tabno, "bed_code": bed_code}),
+            ))
         db.commit()
+        publish("approval_decided", camp, {"stay_id": new_stay.id, "approval_status": new_stay.approval_status})
         return {
             "stay_id": new_stay.id,
             "bed_code": bed_code,
@@ -201,5 +231,17 @@ def reject(
         text="Комендант отклонил ваше размещение — свободного места не нашлось, уточните у коменданта",
         payload=json.dumps({"code": unplaced.code, "reason": unplaced.reason}),
     ))
+    brigade_foreman = find_foreman(db, orig_camp, orig_department, orig_shift)
+    if brigade_foreman is not None:
+        db.add(WorkerNotification(
+            tabno=brigade_foreman.tabno,
+            kind="brigade_stay_rejected",
+            text=(
+                f"Комендант отклонил размещение сотрудника бригады {unplaced.fio} ({unplaced.tabno}) — "
+                "свободного места не нашлось"
+            ),
+            payload=json.dumps({"tabno": unplaced.tabno, "code": unplaced.code, "reason": unplaced.reason}),
+        ))
     db.commit()
+    publish("approval_decided", orig_camp, {"stay_id": stay_id, "approval_status": "rejected"})
     return {"unplaced": {"code": unplaced.code, "reason": unplaced.reason, **unplaced_reason(unplaced.reason)}}

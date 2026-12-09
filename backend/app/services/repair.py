@@ -16,8 +16,9 @@ from sqlalchemy.orm import Session
 
 import allocation as alloc
 from app.config import get_demo_today
-from app.models import Bed, Notification, Room, Stay, WorkerNotification
+from app.models import Bed, Building, Notification, Room, Stay, WorkerNotification
 from app.services.allocation_adapter import load_state_from_db
+from app.services.events import publish
 from app.services.reasons import unplaced_reason
 
 
@@ -103,11 +104,13 @@ def put_room_on_repair(db: Session, room: Room, camp: str, request_id: int | Non
 
     room.status = "на ремонте"
     room.repair_request_id = request_id
+    publish("repair_started", camp, {"room_number": room.room_number, "repair_request_id": request_id})
     return {"moved": moved, "unplaced": unplaced}
 
 
 def return_room(db: Session, room: Room) -> list[dict]:
     """Комната «работает»: вернувшимся жильцам предлагается койка в ней (pending_commandant)."""
+    camp = db.get(Building, room.building_id).camp
     room.status, room.repair_request_id = "работает", None
     db.flush()
     state = load_state_from_db(db)
@@ -136,4 +139,5 @@ def return_room(db: Session, room: Room) -> list[dict]:
             _notify(db, row.tabno, "room_returned",
                     f"Комната {room.room_number} снова в работе: вам предложено вернуться на койку {plan.to_bed_id} (ждёт подтверждения коменданта)",
                     room.room_number, plan.to_bed_id, row.id)
+    publish("repair_returned", camp, {"room_number": room.room_number})
     return returns

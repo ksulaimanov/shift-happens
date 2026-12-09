@@ -18,7 +18,9 @@ from app.config import get_demo_today
 from app.db import get_db
 from app.dependencies import require_role
 from app.errors import ApiError
-from app.models import Building, RequestStatusEvent, RequestTicket, Room, Stay, User, WorkerNotification
+from app.models import Bed, Building, RequestStatusEvent, RequestTicket, Room, Stay, User, WorkerNotification
+from app.services.brigade import find_foremen_for_room
+from app.services.events import publish
 from app.services.repair import put_room_on_repair
 
 router = APIRouter(prefix="/api", tags=["requests"])
@@ -54,6 +56,8 @@ class RequestCreate(BaseModel):
     category: str
     description: str
     urgency: str = "normal"
+    # Только для роли foreman — заявка за сотрудника бригады; у worker игнорируется.
+    for_tabno: str | None = None
 
 
 class RequestPatch(BaseModel):
@@ -71,14 +75,11 @@ def _effective_camp(user: User, requested_camp: str | None) -> str | None:
     return requested_camp
 
 
-def _current_room(db: Session, tabno: str) -> tuple[str, str] | None:
-    """(camp, room_number) текущего проживания сотрудника на сегодня демо-системы."""
-    from app.models import Bed, Building, Room
-
+def _active_stay(db: Session, tabno: str) -> tuple[Stay, str, str] | None:
+    """(stay, camp, room_number) активного проживания сотрудника на сегодня демо-системы."""
     today = get_demo_today()
     row = (
-        db.query(Room.room_number, Building.camp)
-        .select_from(Stay)
+        db.query(Stay, Building.camp, Room.room_number)
         .join(Bed, Stay.bed_id == Bed.id)
         .join(Room, Bed.room_id == Room.id)
         .join(Building, Room.building_id == Building.id)
@@ -90,7 +91,14 @@ def _current_room(db: Session, tabno: str) -> tuple[str, str] | None:
         )
         .first()
     )
-    return (row[1], row[0]) if row else None
+    return row if row else None
+
+
+def _current_room(db: Session, tabno: str) -> tuple[str, str] | None:
+    """(camp, room_number) текущего проживания — используется только самим
+    вахтовиком при подаче заявки за себя."""
+    row = _active_stay(db, tabno)
+    return (row[1], row[2]) if row else None
 
 
 def _serialize(db: Session, r: RequestTicket) -> dict:
@@ -134,7 +142,7 @@ def _serialize(db: Session, r: RequestTicket) -> dict:
 def create_request(
     body: RequestCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("worker")),
+    current_user: User = Depends(require_role("worker", "foreman")),
 ) -> dict:
     if body.category not in CATEGORIES:
         raise ApiError(422, "BAD_CATEGORY", "Неизвестная категория заявки")
@@ -143,27 +151,45 @@ def create_request(
     if not body.description.strip():
         raise ApiError(422, "EMPTY_DESCRIPTION", "Опишите, что нужно починить")
 
-    current_room = _current_room(db, current_user.tabno)
-    if current_room is None:
-        raise ApiError(
-            409, "NO_ACTIVE_STAY",
-            "У вас нет активного проживания сегодня — заявку можно подать только из своей комнаты",
-        )
-    camp, room = current_room
+    filed_by_tabno: str | None = None
+    if current_user.role == "foreman" and body.for_tabno:
+        target = _active_stay(db, body.for_tabno)
+        if target is None:
+            raise ApiError(
+                409, "NO_ACTIVE_STAY",
+                "У сотрудника бригады нет активного проживания сегодня — заявку можно подать только из его комнаты",
+            )
+        stay, camp, room = target
+        if stay.department != current_user.department or stay.shift != current_user.shift or camp != current_user.camp:
+            raise ApiError(403, "FOREIGN_BRIGADE", "Сотрудник не входит в вашу бригаду")
+        author_tabno, author_fio = stay.tabno, stay.fio
+        filed_by_tabno = current_user.tabno
+    else:
+        # worker — всегда за себя; for_tabno для него игнорируется (допускается только для foreman).
+        current_room = _current_room(db, current_user.tabno)
+        if current_room is None:
+            raise ApiError(
+                409, "NO_ACTIVE_STAY",
+                "У вас нет активного проживания сегодня — заявку можно подать только из своей комнаты",
+            )
+        camp, room = current_room
+        author_tabno, author_fio = current_user.tabno, current_user.fio
 
     ticket = RequestTicket(
         camp=camp,
         room=room,
-        author_tabno=current_user.tabno,
-        author_fio=current_user.fio,
+        author_tabno=author_tabno,
+        author_fio=author_fio,
         category=body.category,
         description=body.description.strip(),
         urgency=body.urgency,
         status="new",
+        filed_by_tabno=filed_by_tabno,
     )
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
+    publish("request_changed", ticket.camp, {"request_id": ticket.id, "status": ticket.status})
     return _serialize(db, ticket)
 
 
@@ -239,10 +265,18 @@ def patch_request(
             text=f"Статус вашей заявки №{ticket.id} изменён: {STATUS_LABELS[ticket.status]}",
             payload=json.dumps({"request_id": ticket.id, "status": ticket.status}),
         ))
+        for brigade_foreman in find_foremen_for_room(db, ticket.camp, ticket.room, get_demo_today()):
+            db.add(WorkerNotification(
+                tabno=brigade_foreman.tabno,
+                kind="brigade_request_done",
+                text=f"Заявка №{ticket.id} по комнате {ticket.room} изменила статус: {STATUS_LABELS[ticket.status]}",
+                payload=json.dumps({"request_id": ticket.id, "status": ticket.status, "room": ticket.room}),
+            ))
 
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
+    publish("request_changed", ticket.camp, {"request_id": ticket.id, "status": ticket.status})
     return _serialize(db, ticket)
 
 

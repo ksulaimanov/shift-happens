@@ -103,6 +103,7 @@ def get_occupancy(
                         "check_in": stay.check_in,
                         "check_out": stay.check_out,
                         "approval_status": stay.approval_status,
+                        "arrival_status": stay.arrival_status,
                     })
                     if is_usable:
                         if stay.approval_status == "pending_commandant":

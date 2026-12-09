@@ -18,6 +18,7 @@ from app.db import get_db
 from app.dependencies import get_current_user, require_role
 from app.models import User
 from app.services import sport as sport_service
+from app.services.events import publish
 
 router = APIRouter(prefix="/api", tags=["sport"])
 
@@ -108,6 +109,7 @@ def create_booking(
 ) -> BookingResponse:
     booking = sport_service.create_booking(db, user, payload.session_id, payload.date)
     session_obj = booking.session
+    publish("booking_changed", user.camp, {"booking_id": booking.id, "session_id": booking.session_id, "status": booking.status})
     return BookingResponse(
         id=booking.id,
         session_id=booking.session_id,
@@ -127,6 +129,7 @@ def delete_booking(
     db: Session = Depends(get_db),
 ) -> dict:
     booking = sport_service.cancel_booking(db, user, booking_id)
+    publish("booking_changed", user.camp, {"booking_id": booking.id, "status": booking.status})
     return {"id": booking.id, "status": booking.status}
 
 
@@ -175,4 +178,5 @@ def post_attendance(
     db: Session = Depends(get_db),
 ) -> dict:
     booking = sport_service.set_attendance(db, session_id, user.camp, payload.date, payload.tabno, payload.attended)
+    publish("attendance_marked", user.camp, {"booking_id": booking.id, "tabno": payload.tabno, "attended": booking.attended})
     return {"booking_id": booking.id, "attended": booking.attended}

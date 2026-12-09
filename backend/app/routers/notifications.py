@@ -1,9 +1,9 @@
-"""Уведомления вахтовику. Контракт — docs/api-new.md.
+"""Уведомления вахтовику (и мастеру смены — WorkerNotification адресуется
+любому таб. №, не только роли worker). Контракт — docs/api-new.md.
 
-ШАГ 0: модель + рабочие заглушки чтения/отметки прочитанным. Автоматическое
-создание уведомлений (подтверждение/отклонение размещения комендантом,
-смена статуса заявки, отмена записи на занятие) — отдельная задача, хуком
-из approvals.py/requests.py/sport-сервиса.
+Создание уведомлений (подтверждение/отклонение размещения комендантом, смена
+статуса заявки, отмена записи на занятие, уведомления мастеру о бригаде) —
+хуками в approvals.py/requests.py/routers/allocation.py/sport-сервисе.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def _serialize(n: WorkerNotification) -> dict:
 @router.get("")
 def list_notifications(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("worker")),
+    current_user: User = Depends(require_role("worker", "foreman")),
 ) -> list[dict]:
     rows = (
         db.query(WorkerNotification)
@@ -49,7 +49,7 @@ def list_notifications(
 @router.get("/unread-count")
 def unread_count(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("worker")),
+    current_user: User = Depends(require_role("worker", "foreman")),
 ) -> dict:
     count = (
         db.query(WorkerNotification)
@@ -63,7 +63,7 @@ def unread_count(
 def mark_read(
     notification_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("worker")),
+    current_user: User = Depends(require_role("worker", "foreman")),
 ) -> dict:
     n = db.get(WorkerNotification, notification_id)
     if n is None or n.tabno != current_user.tabno:
