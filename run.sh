@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Запуск демо одной командой: бэкенд (uvicorn) + собранный фронт (vite preview).
+# Переменные: BACKEND_PORT (8000), FRONT_PORT (5173), RESET=1 (сбросить БД к исходному состоянию).
+# Ctrl+C останавливает оба процесса.
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKEND_PORT="${BACKEND_PORT:-8000}"
+FRONT_PORT="${FRONT_PORT:-5173}"
+VENV="$ROOT/backend/.venv"
+PY="$VENV/bin/python"
+
+die() { echo "ОШИБКА: $*" >&2; exit 1; }
+warn() { echo "ПРЕДУПРЕЖДЕНИЕ: $*" >&2; }
+info() { echo "==> $*"; }
+
+BACK_PID=""
+FRONT_PID=""
+cleanup() {
+  trap - INT TERM EXIT
+  [ -z "$BACK_PID" ] && exit 1
+  echo
+  info "Останавливаю сервисы..."
+  [ -n "$FRONT_PID" ] && kill "$FRONT_PID" 2>/dev/null
+  [ -n "$BACK_PID" ] && kill "$BACK_PID" 2>/dev/null
+  wait 2>/dev/null
+  info "Остановлено."
+  exit 0
+}
+trap cleanup INT TERM EXIT
+
+# Свободен ли порт (python есть всегда: он нужен бэкенду)
+port_busy() {
+  python3 -c "import socket,sys; s=socket.socket(); s.settimeout(0.5); sys.exit(0 if s.connect_ex(('127.0.0.1', int(sys.argv[1])))==0 else 1)" "$1" 2>/dev/null
+}
+
+wait_http() { # url, секунды
+  for _ in $(seq 1 "$2"); do
+    python3 -c "import urllib.request,sys; urllib.request.urlopen(sys.argv[1], timeout=1)" "$1" 2>/dev/null && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# --- проверки окружения ---
+command -v python3 >/dev/null || die "не найден python3. Установите Python 3.11+ и повторите запуск."
+command -v node >/dev/null && command -v npm >/dev/null || die "не найдены node/npm. Установите Node.js 20+ и повторите запуск."
+for p in "$BACKEND_PORT" "$FRONT_PORT"; do
+  port_busy "$p" && die "порт $p уже занят. Остановите процесс (lsof -i :$p) или задайте другой: BACKEND_PORT=... FRONT_PORT=... ./run.sh"
+done
+[ "$BACKEND_PORT" != "8000" ] && warn "фронт проксирует /api и /auth на порт 8000 (frontend/vite.config.ts); при BACKEND_PORT=$BACKEND_PORT вход с фронта работать не будет."
+
+# --- бэкенд: окружение и зависимости ---
+if [ ! -x "$PY" ]; then
+  info "Создаю виртуальное окружение backend/.venv..."
+  python3 -m venv "$VENV" || die "не удалось создать backend/.venv."
+fi
+deps_ok() { "$PY" -c "import fastapi, uvicorn, sqlalchemy, openpyxl, multipart" 2>/dev/null; }
+if deps_ok; then
+  info "Зависимости бэкенда уже установлены."
+else
+  info "Устанавливаю зависимости бэкенда (нужен интернет)..."
+  "$PY" -m pip install -q -r "$ROOT/backend/requirements.txt" || warn "pip install завершился с ошибкой."
+  deps_ok || die "зависимости бэкенда не установлены. Подключитесь к интернету и повторите запуск."
+fi
+
+# --- БД ---
+if [ "${RESET:-}" = "1" ]; then
+  info "RESET=1: сбрасываю БД к исходному состоянию..."
+  "$PY" "$ROOT/scripts/reset_demo.py" || die "не удалось сбросить БД."
+else
+  info "Загружаю исходные данные в БД (повторный запуск безопасен)..."
+  (cd "$ROOT/backend" && "$PY" seed.py) || {
+    [ -f "$ROOT/backend/shift_happens.db" ] && warn "seed не выполнен, продолжаю с существующей БД." || die "не удалось создать БД (seed.py)."
+  }
+fi
+
+# --- запуск бэкенда ---
+info "Запускаю бэкенд на 0.0.0.0:$BACKEND_PORT (лог: backend.log)..."
+(cd "$ROOT/backend" && exec "$PY" -m uvicorn app.main:app --host 0.0.0.0 --port "$BACKEND_PORT" >"$ROOT/backend.log" 2>&1) &
+BACK_PID=$!
+wait_http "http://127.0.0.1:$BACKEND_PORT/health" 30 || die "бэкенд не запустился за 30 секунд, см. backend.log"
+
+# --- фронтенд ---
+cd "$ROOT/frontend" || die "нет каталога frontend."
+if [ ! -d node_modules ]; then
+  info "Устанавливаю npm-зависимости (нужен интернет)..."
+  npm install || warn "npm install завершился с ошибкой."
+  [ -d node_modules ] || die "node_modules не установлены. Подключитесь к интернету и повторите запуск."
+else
+  info "npm-зависимости уже установлены."
+fi
+info "Собираю фронт (npm run build)..."
+if ! npm run build >"$ROOT/frontend-build.log" 2>&1; then
+  if [ -d dist ]; then
+    warn "сборка фронта не удалась (frontend-build.log), использую предыдущую сборку dist."
+  else
+    tail -n 20 "$ROOT/frontend-build.log"
+    die "сборка фронта не удалась и готовой сборки dist нет."
+  fi
+fi
+
+info "Запускаю фронт на 0.0.0.0:$FRONT_PORT (лог: frontend.log)..."
+./node_modules/.bin/vite preview --host 0.0.0.0 --port "$FRONT_PORT" --strictPort >"$ROOT/frontend.log" 2>&1 &
+FRONT_PID=$!
+wait_http "http://127.0.0.1:$FRONT_PORT/" 30 || die "фронт не запустился за 30 секунд, см. frontend.log"
+
+# --- адрес для телефонов ---
+LAN_IP=""
+case "$(uname -s)" in
+  Darwin) for i in en0 en1 en2; do LAN_IP="$(ipconfig getifaddr "$i" 2>/dev/null)"; [ -n "$LAN_IP" ] && break; done ;;
+  *) LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')" ;;
+esac
+echo
+echo "Демо запущено."
+echo "  На ноутбуке:  http://localhost:$FRONT_PORT"
+if [ -n "$LAN_IP" ]; then
+  echo "  С телефонов:  http://$LAN_IP:$FRONT_PORT  (телефон в той же Wi-Fi сети)"
+else
+  warn "IP ноутбука определить не удалось: подключитесь к Wi-Fi и узнайте IP вручную (см. docs/demo.md)."
+fi
+echo "Остановить: Ctrl+C"
+
+while kill -0 "$BACK_PID" 2>/dev/null && kill -0 "$FRONT_PID" 2>/dev/null; do sleep 2; done
+warn "один из сервисов завершился неожиданно, см. backend.log и frontend.log."
