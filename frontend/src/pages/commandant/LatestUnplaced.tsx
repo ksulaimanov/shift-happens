@@ -1,27 +1,29 @@
 import type { AllocationRun } from '../../api/types'
-import { Alert, Table } from '../../components'
+import { Alert, Loading, Table } from '../../components'
+import { useT } from '../../i18n'
 import { useLoad } from './useLoad'
 
 /** Не хватило мест по последней загрузке списка, оба лагеря: уведомление руководителю. */
 export function LatestUnplaced() {
+  const { t } = useT()
   const { data, error, loading } = useLoad<AllocationRun>('/api/allocation/latest')
   return (
     <div className="ui-stack">
-      <h3 className="ui-card__title" style={{ margin: 0 }}>Не хватило мест</h3>
+      <h3 className="block-title">{t('commandant.unplaced.title')}</h3>
       {error && <Alert info>{error}</Alert>}
-      {loading && !data && <p className="ui-muted">Загрузка данных</p>}
+      {loading && !data && <Loading>{t('commandant.loading')}</Loading>}
       {data && (
         <>
-          <p className="ui-muted" style={{ margin: 0 }}>Последняя загрузка: файл {data.wave_file}. Список обновляется после каждой загрузки.</p>
+          <p className="sub">{t('commandant.unplaced.last', { file: data.wave_file ?? '' })}</p>
           <Table
             columns={[
-              { key: 'fio', header: 'ФИО' },
-              { key: 'tabno', header: 'Таб. №' },
-              { key: 'reason', header: 'Причина' },
+              { key: 'fio', header: t('commandant.col.fio') },
+              { key: 'tabno', header: t('commandant.col.tabno') },
+              { key: 'reason', header: t('commandant.col.reason') },
             ]}
             rows={data.unplaced}
             rowKey={(u) => `${u.tabno}/${u.code}`}
-            empty="Все сотрудники из списка размещены"
+            empty={t('commandant.unplaced.none')}
           />
         </>
       )}

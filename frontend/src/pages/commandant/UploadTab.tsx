@@ -1,32 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import './commandant.css'
 import { api, errorText } from '../../api/client'
 import type { AllocationRun, UploadResult } from '../../api/types'
-import { Alert, Badge, Button, Card, StatCard, Table } from '../../components'
+import { Alert, Badge, Button, Card, Loading, SectionTitle, StatCard, Table } from '../../components'
 import type { Column } from '../../components'
+import { useT } from '../../i18n'
 import { FilePicker } from './FilePicker'
 import { typeText } from './labels'
+import { ResetDemo } from './ResetDemo'
 
 type Stay = AllocationRun['stays'][number]
 
-const COLUMNS: Column<Stay>[] = [
-  { key: 'fio', header: 'ФИО' },
-  { key: 'tabno', header: 'Таб. №' },
-  { key: 'corpus', header: 'Корпус' },
-  { key: 'room_number', header: 'Комната', render: (s) => <span style={{ whiteSpace: 'nowrap' }}>{s.room_number}</span> },
-  { key: 'bed_code', header: 'Койка', render: (s) => <span style={{ whiteSpace: 'nowrap' }}>{s.bed_code}</span> },
-  {
-    key: 'assignment_type', header: 'Тип размещения',
-    render: (s) => (
-      <>
-        {typeText(s.assignment_type, s.temp_reason)}
-        {s.approval_status === 'pending_commandant' && <> <Badge tone="pending">Ожидает подтверждения</Badge></>}
-      </>
-    ),
-  },
-  { key: 'reason', header: 'Причина', render: (s) => s.reason ?? '' },
-]
-
-export default function UploadTab() {
+export default function UploadTab({ notice, onReset }: { notice?: string | null; onReset: () => void }) {
+  const { t } = useT()
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,46 +42,69 @@ export default function UploadTab() {
     }
   }
 
+  const columns: Column<Stay>[] = [
+    { key: 'fio', header: t('commandant.col.fio') },
+    { key: 'tabno', header: t('commandant.col.tabno') },
+    { key: 'corpus', header: t('commandant.col.corpus') },
+    { key: 'room_number', header: t('commandant.col.room'), render: (s) => <span style={{ whiteSpace: 'nowrap' }}>{s.room_number}</span> },
+    { key: 'bed_code', header: t('commandant.col.bed'), render: (s) => <span style={{ whiteSpace: 'nowrap' }}>{s.bed_code}</span> },
+    {
+      key: 'assignment_type', header: t('commandant.col.type'),
+      render: (s) => (
+        <>
+          {typeText(s.assignment_type, s.temp_reason)}
+          {s.approval_status === 'pending_commandant' && <> <Badge tone="pending">{t('commandant.state.pending')}</Badge></>}
+        </>
+      ),
+    },
+    { key: 'reason', header: t('commandant.col.reason'), render: (s) => s.reason ?? '' },
+  ]
+
   const run = result?.run
   return (
     <div className="ui-stack">
-      <h2 className="ui-page-title">Загрузка списка на вахту</h2>
+      <SectionTitle>{t('commandant.upload.title')}</SectionTitle>
+      <div className="row row--between">
+        <p className="sub">{t('commandant.upload.demoNote')}</p>
+        <ResetDemo onDone={onReset} />
+      </div>
+      {notice && <Alert info>{notice}</Alert>}
       <Card>
         <form className="ui-stack" onSubmit={submit}>
-          <p className="ui-muted" style={{ margin: 0 }}>Файл Excel отдела кадров с листами «Заезд» и «Выезд». Расселение выполняется сразу после загрузки.</p>
+          <p className="sub">{t('commandant.upload.hint')}</p>
           <FilePicker file={file} onChange={setFile} accept=".xlsx" />
-          <div><Button type="submit" disabled={!file || busy}>{busy ? 'Идёт расселение' : 'Загрузить и расселить'}</Button></div>
+          <div><Button type="submit" disabled={!file || busy}>{busy ? t('commandant.upload.busy') : t('commandant.upload.submit')}</Button></div>
         </form>
       </Card>
 
       {error && <Alert>{error}</Alert>}
-      {busy && <p className="ui-muted">Файл обрабатывается, подождите</p>}
+      {busy && <Loading>{t('commandant.upload.processing')}</Loading>}
 
       {run && result && (
         <>
-          <p className="ui-muted">
+          <p className="sub">
             {result.upload
-              ? <>Файл {run.wave_file ?? ''}: заезд {result.upload.arrivals}, выезд {result.upload.departures}. Прогон № {run.run_id}.</>
-              : <>Последняя загрузка: файл {run.wave_file ?? ''}, прогон № {run.run_id}.</>}
+              ? t('commandant.upload.resultNew', { file: run.wave_file ?? '', arrivals: result.upload.arrivals, departures: result.upload.departures, run: run.run_id })
+              : t('commandant.upload.resultLast', { file: run.wave_file ?? '', run: run.run_id })}
           </p>
           <div className="ui-stat-grid">
-            <StatCard label="Заселено" value={run.kpi.placed} tone="yellow" caption="размещения подтверждены" />
-            <StatCard label="Ожидает подтверждения" value={run.kpi.pending} caption="решает комендант" />
-            <StatCard label="Не хватило мест" value={run.kpi.unplaced} tone={run.kpi.unplaced > 0 ? 'dark' : 'light'} caption="нужны ручные решения" />
+            <StatCard label={t('commandant.kpi.placed')} value={run.kpi.placed} tone="yellow" caption={t('commandant.kpi.placedHint')} />
+            <StatCard label={t('commandant.state.pending')} value={run.kpi.pending} caption={t('commandant.kpi.pendingHint')} />
+            <StatCard label={t('commandant.unplaced.title')} value={run.kpi.unplaced} tone={run.kpi.unplaced > 0 ? 'dark' : 'light'} caption={t('commandant.kpi.unplacedHint')} />
           </div>
 
-          <h3 className="ui-card__title" style={{ margin: 0 }}>Размещения</h3>
-          <Table columns={COLUMNS} rows={run.stays} rowKey={(s) => s.stay_id} empty="В этом прогоне нет размещений" />
+          <h3 className="block-title">{t('commandant.upload.stays')}</h3>
+          <Table columns={columns} rows={run.stays} rowKey={(s) => s.stay_id} empty={t('commandant.upload.noStays')} />
 
-          <h3 className="ui-card__title" style={{ margin: 0 }}>Не хватило мест</h3>
+          <h3 className="block-title">{t('commandant.unplaced.title')}</h3>
           {run.unplaced.length === 0 ? (
-            <p className="ui-muted">Все сотрудники из списка размещены</p>
+            <p className="sub">{t('commandant.unplaced.none')}</p>
           ) : (
             <Table
               columns={[
-                { key: 'fio', header: 'ФИО' },
-                { key: 'tabno', header: 'Таб. №' },
-                { key: 'reason', header: 'Причина' },
+                { key: 'fio', header: t('commandant.col.fio') },
+                { key: 'tabno', header: t('commandant.col.tabno') },
+                { key: 'reason', header: t('commandant.col.reason') },
               ]}
               rows={run.unplaced}
               rowKey={(u) => `${u.tabno}/${u.code}`}

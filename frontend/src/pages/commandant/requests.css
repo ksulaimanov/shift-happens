@@ -1,0 +1,30 @@
+/* Список заявок: карточка раскрывается, срочные открытые заявки выделены красной рамкой и бейджем «Авария» */
+.reqs { display: flex; flex-direction: column; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.req { background: var(--corp-white); border-radius: var(--radius-card); border: 1.5px solid transparent; overflow: hidden; }
+.req--urgent { border-color: var(--status-avariya); }
+.req__head { appearance: none; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 140px; align-items: center; gap: var(--sp-4); width: 100%; padding: var(--sp-4) var(--sp-6); border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background-color var(--dur-fast); }
+.req__head:hover { background: var(--corp-gray-100); }
+.req__head:focus-visible { outline: 2px solid var(--corp-orange); outline-offset: -2px; }
+.req__main { display: grid; grid-template-columns: 96px 128px minmax(0, 1fr); gap: var(--sp-3); align-items: baseline; min-width: 0; }
+.req__room { font-weight: 500; }
+.req__cat { font-size: var(--fs-caption); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-secondary); }
+.req__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-secondary); font-size: var(--fs-body-sm); }
+.req__badges { display: flex; gap: var(--sp-2); justify-content: flex-end; }
+.req__date { font-size: var(--fs-body-sm); color: var(--fg-secondary); text-align: right; font-variant-numeric: tabular-nums; }
+.req__body { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-2) var(--sp-6) var(--sp-6) calc(var(--sp-6) + 16px + var(--sp-4)); }
+.req__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3) var(--sp-6); margin: 0; font-size: var(--fs-body-sm); }
+.req__facts dt { font-size: var(--fs-caption); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-secondary); margin-bottom: var(--sp-1); }
+.req__facts dd { margin: 0; }
+.req__text { margin: 0; }
+.req__sub { margin: 0; font-size: var(--fs-caption); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--corp-orange); }
+.hist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-body-sm); }
+.hist li { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--sp-3); }
+.hist__when { color: var(--fg-secondary); font-variant-numeric: tabular-nums; }
+.req__form { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 480px; }
+
+@media (max-width: 1024px) {
+  .req__head { grid-template-columns: 16px minmax(0, 1fr) auto; }
+  .req__date { display: none; }
+  .req__main { grid-template-columns: 1fr; gap: var(--sp-1); }
+  .req__body { padding-left: var(--sp-6); }
+}

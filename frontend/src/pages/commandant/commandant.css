@@ -1,0 +1,39 @@
+/* Общие стили экранов коменданта и руководителя. Только токены дизайн-системы, отступы кратны 4px. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
+.toolbar > .ui-btn:last-child { margin-left: auto; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.row--between { justify-content: space-between; }
+.sub { margin: 0; color: var(--fg-secondary); font-size: var(--fs-body-sm); }
+.block-title { margin: 0; font-size: var(--fs-h4); font-weight: 500; }
+
+/* Переключатель-таблетка */
+.seg { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.seg__btn { appearance: none; cursor: pointer; min-height: 36px; padding: 0 var(--sp-4); border-radius: var(--radius-pill); border: 1px solid var(--corp-gray-300); background: var(--corp-white); color: var(--fg-primary); font-size: var(--fs-caption); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast); }
+.seg__btn:hover { border-color: var(--corp-dark-gray); }
+.seg__btn[aria-pressed='true'] { background: var(--controls-primary); border-color: var(--controls-primary); color: var(--corp-white); }
+.seg__btn:focus-visible, .icon-btn:focus-visible, .linklike:focus-visible { outline: 2px solid var(--corp-orange); outline-offset: 2px; }
+
+.icon-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--size-icon-btn); height: var(--size-icon-btn); border-radius: var(--radius-md); border: 1px solid var(--corp-gray-200); background: var(--corp-white); color: var(--fg-primary); cursor: pointer; transition: background-color var(--dur-fast); }
+.icon-btn:hover { background: var(--corp-gray-100); }
+
+/* Метка женского этажа */
+.mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--corp-dark-gray); border-radius: 6px; color: var(--corp-dark-gray); font-size: var(--fs-caption); font-weight: 500; line-height: 1; }
+
+/* Модальное окно на нативном dialog: фокус-ловушка и Esc обеспечивает браузер */
+.dlg { border: 0; border-radius: var(--radius-card); padding: var(--sp-8); width: calc(100% - 32px); max-width: 520px; color: var(--fg-primary); background: var(--corp-white); box-shadow: var(--shadow-lg); }
+.dlg::backdrop { background: rgba(0, 0, 0, 0.4); }
+.dlg h3 { font-size: var(--fs-h3); font-weight: 500; margin: 0 0 var(--sp-4); }
+.dlg p { margin: 0 0 var(--sp-3); color: var(--fg-secondary); }
+.dlg ul { margin: 0 0 var(--sp-6); padding-left: var(--sp-5); color: var(--fg-secondary); }
+.dlg__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-3); }
+
+/* Раскрываемая таблица корпусов */
+.exp-btn { appearance: none; display: inline-flex; align-items: center; gap: var(--sp-2); border: 0; background: transparent; padding: var(--sp-1) 0; font: inherit; font-weight: 500; color: inherit; cursor: pointer; }
+.exp-btn:focus-visible { outline: 2px solid var(--corp-orange); outline-offset: 2px; border-radius: var(--radius-xs); }
+.exp-body > td { background: var(--corp-gray-100); padding: var(--sp-4) var(--sp-6) var(--sp-6); }
+.exp-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.exp-room { background: var(--corp-white); border-radius: var(--radius-button); padding: var(--sp-3) var(--sp-4); }
+.exp-room__head { display: flex; align-items: center; gap: var(--sp-2); font-weight: 500; margin-bottom: var(--sp-1); }
+.exp-room ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-body-sm); }
+.exp-room li { display: flex; justify-content: space-between; gap: var(--sp-3); }
