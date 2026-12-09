@@ -14,14 +14,18 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.orm import Session
 
 import allocation as alloc
+from app.config import get_demo_today
 from app.db import Base, SessionLocal, engine
 from app.models import (
     AllocationRun,
@@ -30,11 +34,14 @@ from app.models import (
     Employee,
     Guest,
     PinnedHome,
+    RequestStatusEvent,
+    RequestTicket,
     Room,
     SportFacility,
     SportSession,
     Stay,
     User,
+    WorkerNotification,
 )
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "source"
@@ -56,6 +63,53 @@ TEST_USERS = [
     ("9006", "4568", "instructor", "Исаев Нурлан (инструктор, Лагерь 2700)", CAMP_2700),
     ("9004", "5678", "manager", "Асанов Бакыт (руководитель, оба лагеря)", None),
 ]
+
+# Демо-заявки на обслуживание (requests) — минимум по одной на статус
+# new/in_progress/done/rejected, в обоих лагерях, от сотрудников с активным
+# проживанием на DEMO_TODAY (комната/лагерь подставляются из их Stay, см.
+# _seed_requests). tabno 1002 — тестовый вахтовик с логином (worker), у
+# остальных логина нет, но это реальные сотрудники из заселение_*.csv с
+# активной комнатой — заявка от них смотрится логично на демо.
+DEMO_REQUESTS = [
+    {
+        "tabno": "1002", "category": "plumbing", "urgency": "urgent",
+        "description": "Течёт кран, вода капает всю ночь",
+        "status": "new", "assignee": None, "commandant_comment": None,
+        "changed_by": None, "days_ago": 0,
+    },
+    {
+        "tabno": "1012", "category": "electricity", "urgency": "normal",
+        "description": "Не работает розетка у кровати",
+        "status": "in_progress", "assignee": "Электрик Талант",
+        "commandant_comment": "Придём после обеда", "changed_by": "9001", "days_ago": 1,
+    },
+    {
+        "tabno": "1018", "category": "door", "urgency": "normal",
+        "description": "Заедает замок входной двери",
+        "status": "done", "assignee": "Слесарь Нурлан",
+        "commandant_comment": "Заменили замок", "changed_by": "9001", "days_ago": 3,
+    },
+    {
+        "tabno": "1006", "category": "furniture", "urgency": "normal",
+        "description": "Сломана ножка кровати",
+        "status": "rejected", "assignee": None,
+        "commandant_comment": "Кровать на балансе соседнего крыла, заявку передали туда",
+        "changed_by": "9001", "days_ago": 2,
+    },
+    {
+        "tabno": "1574", "category": "heating", "urgency": "urgent",
+        "description": "Не греют батареи, в комнате холодно",
+        "status": "in_progress", "assignee": "Монтажник Бекзат",
+        "commandant_comment": "Проверяем стояк", "changed_by": "9005", "days_ago": 1,
+    },
+]
+
+REQUEST_STATUS_LABELS = {
+    "new": "новая",
+    "in_progress": "в работе",
+    "done": "выполнена",
+    "rejected": "отклонена",
+}
 
 
 def _read_csv(path: Path) -> list[dict]:
@@ -205,6 +259,73 @@ def _seed_users(session: Session) -> None:
     session.flush()
 
 
+def _seed_requests(session: Session) -> None:
+    """Демо-заявки на обслуживание (requests) в обоих лагерях, в разных
+    статусах — см. DEMO_REQUESTS. Комната/лагерь берутся из Stay автора на
+    DEMO_TODAY (как в app/routers/requests.py:_current_room), поэтому
+    запись пропускается, если у автора на деле нет активного проживания —
+    заявка без комнаты не смотрелась бы логично на демо. Для заявок не в
+    статусе "new" сразу проставляем историю (RequestStatusEvent) и
+    уведомление (WorkerNotification) — как если бы комендант их уже
+    обработал через PATCH /api/requests/{id}."""
+    if session.query(RequestTicket).count() > 0:
+        return
+
+    today = get_demo_today()
+
+    def _room_and_camp(tabno: str) -> tuple[str, str] | None:
+        row = (
+            session.query(Room.room_number, Building.camp)
+            .select_from(Stay)
+            .join(Bed, Stay.bed_id == Bed.id)
+            .join(Room, Bed.room_id == Room.id)
+            .join(Building, Room.building_id == Building.id)
+            .filter(
+                Stay.tabno == tabno, Stay.kind == "Сотрудник",
+                Stay.check_in <= today, Stay.check_out >= today,
+            )
+            .first()
+        )
+        return (row[0], row[1]) if row else None
+
+    employees_by_tabno = {e.tabno: e for e in session.query(Employee).all()}
+
+    for item in DEMO_REQUESTS:
+        tabno = item["tabno"]
+        employee = employees_by_tabno.get(tabno)
+        room_camp = _room_and_camp(tabno)
+        if employee is None or room_camp is None:
+            continue
+        room, camp = room_camp
+
+        created_at = datetime.now(timezone.utc) - timedelta(days=item["days_ago"], hours=2)
+        ticket = RequestTicket(
+            camp=camp, room=room, author_tabno=tabno, author_fio=employee.fio,
+            category=item["category"], description=item["description"], urgency=item["urgency"],
+            status="new", created_at=created_at, updated_at=created_at,
+        )
+        session.add(ticket)
+        session.flush()
+
+        if item["status"] != "new":
+            changed_at = created_at + timedelta(hours=3)
+            ticket.assignee = item["assignee"]
+            ticket.commandant_comment = item["commandant_comment"]
+            ticket.status = item["status"]
+            ticket.updated_at = changed_at
+            session.add(RequestStatusEvent(
+                request_id=ticket.id, status=item["status"], comment=item["commandant_comment"],
+                changed_by=item["changed_by"], created_at=changed_at,
+            ))
+            session.add(WorkerNotification(
+                tabno=tabno, kind="request_status_changed",
+                text=f"Статус вашей заявки №{ticket.id} изменён: {REQUEST_STATUS_LABELS.get(item['status'], item['status'])}",
+                payload=json.dumps({"request_id": ticket.id, "status": item["status"]}),
+                created_at=changed_at,
+            ))
+    session.flush()
+
+
 def seed_database(session: Session, data_dir: Path = DATA_DIR) -> None:
     state = alloc.build_initial_state(data_dir)
     guest_bookings = alloc.load_guest_bookings(data_dir / "гости_брони.csv")
@@ -217,6 +338,7 @@ def seed_database(session: Session, data_dir: Path = DATA_DIR) -> None:
     _seed_initial_stays(session, state, beds, employees, guests)
     _seed_sport(session, data_dir)
     _seed_users(session)
+    _seed_requests(session)
     session.commit()
 
 
