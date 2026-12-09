@@ -15,6 +15,7 @@ from app.db import get_db
 from app.dependencies import require_role
 from app.errors import ApiError
 from app.models import User, WorkerNotification
+from app.services.reasons import worker_notification
 
 router = APIRouter(prefix="/api/me/notifications", tags=["notifications"])
 
@@ -27,6 +28,7 @@ def _serialize(n: WorkerNotification) -> dict:
         "payload": n.payload,
         "is_read": n.is_read,
         "created_at": n.created_at,
+        **worker_notification(n.kind, n.payload),
     }
 
 

@@ -17,6 +17,7 @@ from app.db import get_db
 from app.dependencies import require_role
 from app.models import Bed, Building, Employee, Room, Stay, User, WorkerNotification
 from app.services.allocation_adapter import approve_stay, load_state_from_db, reject_stay
+from app.services.reasons import assignment_reason, unplaced_reason
 
 router = APIRouter(prefix="/api/approvals", tags=["approvals"])
 
@@ -119,6 +120,7 @@ def list_approvals(
             "assignment_type": stay.placement_type,
             "temp_reason": stay.temp_reason,
             "reason": stay.reason,
+            **assignment_reason(stay.reason),
             "check_in": stay.check_in,
             "check_out": stay.check_out,
             # откуда: прежняя койка (если жил раньше); home_bed — закреплённая койка по справочнику
@@ -189,6 +191,8 @@ def reject(
             "room_number": room_number,
             "corpus": corpus,
             "approval_status": new_stay.approval_status,
+            "reason": new_stay.reason,
+            **assignment_reason(new_stay.reason),
         }
 
     db.add(WorkerNotification(
@@ -198,4 +202,4 @@ def reject(
         payload=json.dumps({"code": unplaced.code, "reason": unplaced.reason}),
     ))
     db.commit()
-    return {"unplaced": {"code": unplaced.code, "reason": unplaced.reason}}
+    return {"unplaced": {"code": unplaced.code, "reason": unplaced.reason, **unplaced_reason(unplaced.reason)}}

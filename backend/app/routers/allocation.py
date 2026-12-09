@@ -26,6 +26,7 @@ from app.db import get_db
 from app.dependencies import require_role
 from app.models import AllocationRun, Bed, Building, Notification, Room, Stay, User
 from app.services.allocation_adapter import load_state_from_db, save_allocation_result
+from app.services.reasons import assignment_reason, unplaced_reason
 
 router = APIRouter(prefix="/api", tags=["allocation"])
 
@@ -235,6 +236,7 @@ def _run_payload(db: Session, run: AllocationRun, effective_camp: str | None) ->
             "temp_reason": stay.temp_reason,
             "approval_status": stay.approval_status,
             "reason": stay.reason,
+            **assignment_reason(stay.reason),
         })
         if stay.approval_status == "pending_commandant":
             pending += 1
@@ -259,7 +261,7 @@ def _run_payload(db: Session, run: AllocationRun, effective_camp: str | None) ->
     for n in notif_rows:
         if effective_camp and n.camp and n.camp != effective_camp:
             continue
-        unplaced.append({"tabno": n.tabno, "fio": n.fio, "code": n.code, "reason": n.message})
+        unplaced.append({"tabno": n.tabno, "fio": n.fio, "code": n.code, "reason": n.message, **unplaced_reason(n.message)})
 
     return {
         "run_id": run.id,
