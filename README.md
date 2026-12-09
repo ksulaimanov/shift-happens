@@ -139,6 +139,16 @@ npm run dev   # http://localhost:5173, проксирует /api и /auth на b
 Комендант/инструктор/вахтовик видят только свой `camp`, руководитель — оба
 (без `camp` в запросе или с явным выбором).
 
+Мастер смены и живые события (`backend/app/routers/foreman.py`, `events.py`; контракт — `docs/api-new.md`):
+
+| Метод | Путь | Роль | Описание |
+|---|---|---|---|
+| GET | `/api/foreman/brigade?date=` | foreman | Бригада (camp+department+shift): на вахте, заезжают/выезжают за 7 дней, счётчики. |
+| POST | `/api/foreman/arrivals/{stay_id}` | foreman | Отметить явку («arrived»/«not_arrived») своей бригаде, не раньше дня заезда. |
+| GET | `/api/foreman/requests` | foreman | Заявки по комнатам, где сегодня живёт бригада. |
+| POST | `/api/requests` | worker, foreman | У foreman — необязательное поле `for_tabno` (заявка за сотрудника бригады). |
+| GET | `/api/events?token=` | любая | Server-Sent Events: живые обновления экрана без перезагрузки. Токен в query — `EventSource` не умеет слать заголовки. **Подключаться напрямую на бэкенд** (`http://<host>:8000/api/events`), прокси `vite` (dev и preview) буферизует потоковые ответы и не пропускает SSE. |
+
 ### Проверка правил
 
 Независимо от `allocate()` модуль `backend/app/services/invariants.py` (`verify_invariants`) проверяет готовое состояние базы по всем проживаниям, включая ожидающие подтверждения комендантом:
