@@ -1,5 +1,10 @@
 """Прогон allocate() по всем волнам вахтовых списков и сводка результатов.
 
+Состояние собирается из БД (через app.services.allocation_adapter), а не
+читается из CSV напрямую — так тот же код обслуживает и API, и этот скрипт.
+Исходные CSV в БД попадают один раз через seed.py; если база пуста, сидируем
+её автоматически.
+
 Запуск: python backend/run_allocation.py
 """
 
@@ -12,16 +17,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from allocation import (
-    Assignment,
-    Notification,
-    Unplaced,
-    allocate,
-    apply_assignments,
-    build_initial_state,
-    load_wave_excel,
-    plan_returns,
-)
+from allocation import Assignment, Notification, Unplaced, allocate, load_wave_excel, plan_returns
+from app.db import Base, SessionLocal, engine
+from app.models import Room
+from app.services.allocation_adapter import load_state_from_db, save_allocation_result
+from seed import seed_database
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "source"
 WAVE_DIR = DATA_DIR / "Списки_на_вахту_Excel"
@@ -38,25 +38,36 @@ class WaveReport:
     returns_available: int
 
 
+def _ensure_seeded(session) -> None:
+    Base.metadata.create_all(bind=engine)
+    if session.query(Room).count() == 0:
+        seed_database(session, DATA_DIR)
+
+
 def simulate_all_waves(data_dir: Path = DATA_DIR, wave_dir: Path = WAVE_DIR) -> list[WaveReport]:
-    state = build_initial_state(data_dir)
     reports = []
-    for path in sorted(wave_dir.glob("Вахта_*.xlsx")):
-        arrivals, departures = load_wave_excel(path, state.employees)
-        assignments, unplaced, notifications = allocate(arrivals, departures, state)
-        apply_assignments(state, departures, assignments)
-        returns_available = len(plan_returns(state))
-        reports.append(
-            WaveReport(
-                wave_file=path.name,
-                arrivals=len(arrivals),
-                departures=len(departures),
-                assignments=assignments,
-                unplaced=unplaced,
-                notifications=notifications,
-                returns_available=returns_available,
+    with SessionLocal() as session:
+        _ensure_seeded(session)
+        state = load_state_from_db(session)
+
+        for path in sorted(wave_dir.glob("Вахта_*.xlsx")):
+            arrivals, departures = load_wave_excel(path, state.employees)
+            assignments, unplaced, notifications = allocate(arrivals, departures, state)
+            save_allocation_result(
+                session, state, departures, assignments, notifications, wave_file=path.name,
             )
-        )
+            returns_available = len(plan_returns(state))
+            reports.append(
+                WaveReport(
+                    wave_file=path.name,
+                    arrivals=len(arrivals),
+                    departures=len(departures),
+                    assignments=assignments,
+                    unplaced=unplaced,
+                    notifications=notifications,
+                    returns_available=returns_available,
+                )
+            )
     return reports
 
 

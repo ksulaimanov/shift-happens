@@ -25,4 +25,30 @@ docs/      — документация проекта
 
 ## Запуск
 
-_Заполним позже._
+### Backend
+
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+
+python seed.py              # грузит CSV из data/source в SQLite (backend/shift_happens.db), повторный запуск безопасен
+uvicorn app.main:app --reload --port 8000   # поднимает API (/health, /auth/login)
+
+python run_allocation.py    # прогоняет allocate() по всем волнам, сводка в консоль
+pytest -q                   # все тесты, включая сверку allocate() через БД и через CSV
+```
+
+### Тестовые пользователи (вход по таб. № + PIN)
+
+Создаются автоматически при `python seed.py`:
+
+| Роль        | Таб. №  | PIN  | ФИО                              |
+|-------------|---------|------|-----------------------------------|
+| worker      | 1001    | 1234 | Бакиев Кубан                      |
+| commandant  | 9001    | 2345 | Нурланов Эрлан (комендант)         |
+| foreman     | 9002    | 3456 | Сыдыкова Жаркын (мастер смены)     |
+| instructor  | 9003    | 4567 | Осмонов Медер (инструктор)         |
+| manager     | 9004    | 5678 | Асанов Бакыт (руководитель)        |
+
+Вход: `POST /auth/login {"tabno": "...", "pin": "..."}`.

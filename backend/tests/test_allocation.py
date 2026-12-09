@@ -460,10 +460,29 @@ def test_2700_cross_building_reserve_when_flag_enabled(monkeypatch):
 
 @pytest.mark.slow
 def test_full_simulation_runs_on_all_wave_files():
-    from run_allocation import simulate_all_waves
+    """Та же проверка, что раньше гоняла run_allocation.py по CSV напрямую.
 
-    reports = simulate_all_waves()
+    run_allocation.py теперь собирает state через БД-адаптер (с побочными
+    эффектами на реальный файл БД), поэтому полный прогон по всем волнам
+    проверяется отдельно, на изолированной тестовой БД — см.
+    tests/test_seed_and_adapter.py::test_allocate_via_adapter_matches_allocate_via_csv
+    и build_initial_state() здесь же, в allocation.py, без БД.
+    """
+    from pathlib import Path
 
-    assert len(reports) == 16
-    for r in reports:
-        assert len(r.assignments) + len(r.unplaced) == r.arrivals
+    from allocation import apply_assignments, build_initial_state, load_wave_excel, plan_returns
+
+    data_dir = Path(__file__).resolve().parent.parent.parent / "data" / "source"
+    wave_dir = data_dir / "Списки_на_вахту_Excel"
+    state = build_initial_state(data_dir)
+
+    wave_files = sorted(wave_dir.glob("Вахта_*.xlsx"))
+    assert len(wave_files) == 16
+
+    for path in wave_files:
+        arrivals, departures = load_wave_excel(path, state.employees)
+        assignments, unplaced, _notifications = allocate(arrivals, departures, state)
+        apply_assignments(state, departures, assignments)
+        assert len(assignments) + len(unplaced) == len(arrivals)
+
+    plan_returns(state)
