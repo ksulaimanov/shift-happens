@@ -36,6 +36,7 @@ function RequestCard({ r }: { r: MaintenanceRequest }) {
         {r.status === 'rejected' && r.comment && <div className="w-req__reject">{t('worker.req.rejectReason', { text: r.comment })}</div>}
         <details className="w-hist">
           <summary><span>{t('worker.req.history')}</span><Icon name="chevron" /></summary>
+          {r.history.length === 0 && <p className="ui-muted">{t('request.noHistory')}</p>}
           <ol>
             {r.history.map((h, i) => (
               <li key={i}>

@@ -4,6 +4,7 @@ import type { Dict } from './index'
 // Русские шаблоны повторяют тексты allocation.py; для неизвестного кода показывается исходный reason.
 export const ru: Dict = {
   'request.by': 'Таб. № {tabno}',
+  'request.noHistory': 'Статус ещё не менялся',
   'request.status.new': 'новая',
   'request.status.in_progress': 'в работе',
   'request.status.done': 'выполнена',
@@ -42,6 +43,7 @@ export const ru: Dict = {
 
 export const ky: Dict = {
   'request.by': 'таб. № {tabno}',
+  'request.noHistory': 'Статус али өзгөргөн жок',
   'request.status.new': 'жаңы',
   'request.status.in_progress': 'иште',
   'request.status.done': 'аткарылды',

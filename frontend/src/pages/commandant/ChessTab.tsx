@@ -4,7 +4,7 @@ import './chess.css'
 import { useAuth } from '../../auth'
 import { Alert, Badge, Button, Loading, SectionTitle } from '../../components'
 import { EmptyState } from '../../components'
-import { useT } from '../../i18n'
+import { useT, tdata } from '../../i18n'
 import { normalizeRooms, shiftKind, STATES, type BedState, type ChessBed, type ChessRoom, type RawOccupancy } from './chessModel'
 import { fmtDate } from './format'
 import { Close, StateIcon } from './icons'
@@ -59,8 +59,8 @@ export default function ChessTab({ camps }: { camps?: string[] }) {
     <div className="ui-stack">
       <SectionTitle>{t('commandant.chess.title')}</SectionTitle>
       <div className="toolbar">
-        {camps && <Segmented label={t('commandant.chess.camp')} value={camp} options={camps.map((c) => ({ value: c, label: c }))} onChange={changeCamp} />}
-        {!camps && user?.camp && <span className="ui-muted">{user.camp}</span>}
+        {camps && <Segmented label={t('commandant.chess.camp')} value={camp} options={camps.map((c) => ({ value: c, label: tdata('camp', c) }))} onChange={changeCamp} />}
+        {!camps && user?.camp && <span className="ui-muted">{tdata('camp', user.camp)}</span>}
         {model && model.corpora.length > 1 && (
           <Segmented
             label={t('commandant.chess.corpusFilter')} value={corpus} onChange={(c) => { setCorpus(c); close() }}

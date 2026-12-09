@@ -1,4 +1,4 @@
-import { useT } from '../../i18n'
+import { useT, tdata } from '../../i18n'
 import { Alert, Button, Card, Loading, SectionTitle } from '../../components'
 import { fmtDate } from './format'
 import { useMe } from './useMe'
@@ -20,8 +20,8 @@ export default function Home() {
       <Card title={me.fio}>
         <dl className="w-dl">
           <Row label={t('worker.home.position')} value={me.position} />
-          <Row label={t('worker.home.shift')} value={me.shift} />
-          <Row label={t('worker.home.camp')} value={s?.camp ?? me.camp} />
+          <Row label={t('worker.home.shift')} value={me.shift ? tdata('shift', me.shift) : ''} />
+          <Row label={t('worker.home.camp')} value={tdata('camp', s?.camp ?? me.camp ?? '')} />
         </dl>
       </Card>
       {s ? (

@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import './commandant.css'
 import { Badge, Input } from '../../components'
 import type { BuildingOccupancy, Occupancy } from '../../api/types'
-import { useT } from '../../i18n'
+import { useT, tdata } from '../../i18n'
 import { Chevron } from './icons'
 
 type Room = Occupancy['rooms'][number]
@@ -48,7 +48,7 @@ export function OccupancyTable({ buildings, rooms, showCamp }: { buildings: Buil
             return (
               <tbody key={key}>
                 <tr className="exp-row">
-                  {showCamp && <td>{b.camp}</td>}
+                  {showCamp && <td>{tdata('camp', b.camp)}</td>}
                   <td>
                     {rooms ? (
                       <button type="button" className="exp-btn" aria-expanded={isOpen} aria-controls={`${id}-${key}`} onClick={() => toggle(key)}>
