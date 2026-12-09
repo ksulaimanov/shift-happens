@@ -29,6 +29,8 @@
 .dlg__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-3); }
 
 /* Раскрываемая таблица корпусов */
+.occ td { vertical-align: middle; }
+.occ .exp-body td { vertical-align: top; }
 .exp-btn { appearance: none; display: inline-flex; align-items: center; gap: var(--sp-2); border: 0; background: transparent; padding: var(--sp-1) 0; font: inherit; font-weight: 500; color: inherit; cursor: pointer; }
 .exp-btn:focus-visible { outline: 2px solid var(--corp-orange); outline-offset: 2px; border-radius: var(--radius-xs); }
 .exp-body > td { background: var(--corp-gray-100); padding: var(--sp-4) var(--sp-6) var(--sp-6); }
@@ -36,4 +38,4 @@
 .exp-room { background: var(--corp-white); border-radius: var(--radius-button); padding: var(--sp-3) var(--sp-4); }
 .exp-room__head { display: flex; align-items: center; gap: var(--sp-2); font-weight: 500; margin-bottom: var(--sp-1); }
 .exp-room ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-body-sm); }
-.exp-room li { display: flex; justify-content: space-between; gap: var(--sp-3); }
+.exp-room li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-1) 0; }

@@ -26,7 +26,7 @@ export function OccupancyTable({ buildings, rooms, showCamp }: { buildings: Buil
     <div className="ui-stack">
       {rooms && <Input label={t('commandant.occ.search')} id={`${id}-q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('commandant.occ.searchHint')} />}
       <div className="ui-table-wrap">
-        <table className="ui-table">
+        <table className="ui-table occ">
           <thead>
             <tr>
               {showCamp && <th>{t('commandant.col.camp')}</th>}
@@ -79,8 +79,8 @@ export function OccupancyTable({ buildings, rooms, showCamp }: { buildings: Buil
                                 <ul>
                                   {r.residents.map((x) => (
                                     <li key={x.tabno}>
-                                      <span>{x.fio}</span>
-                                      <span className="ui-muted">{x.approval_status === 'pending_commandant' ? t('commandant.state.pending') + ', ' : ''}{t('commandant.chess.tabnoShort', { n: x.tabno })}</span>
+                                      <span>{x.fio} {x.approval_status === 'pending_commandant' && <Badge tone="pending">{t('commandant.state.pending')}</Badge>}</span>
+                                      <span className="ui-muted">{t('commandant.chess.tabnoShort', { n: x.tabno })}</span>
                                     </li>
                                   ))}
                                 </ul>
