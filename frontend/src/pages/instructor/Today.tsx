@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../../api/client'
 import type { InstructorSession, RosterItem, ScheduleItem } from '../../api/types'
 import { Alert, Badge, Button, Card, StatCard } from '../../components'
@@ -6,7 +6,10 @@ import { Alert, Badge, Button, Card, StatCard } from '../../components'
 // Запасная дата, если расписание недоступно: DEMO_TODAY бэкенда. Обычно «сегодня» = первый день /api/sport/schedule.
 const DEMO_TODAY = '2026-12-10'
 
-const fmtDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
+const fmtDate = (iso: string) => {
+  const t = new Date(`${iso}T00:00:00`).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
+  return t[0].toUpperCase() + t.slice(1)
+}
 
 export default function Today() {
   const [today, setToday] = useState<string | null>(null)
@@ -15,6 +18,10 @@ export default function Today() {
   const [roster, setRoster] = useState<RosterItem[] | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
+  const head = useRef<HTMLHeadingElement>(null)
+
+  // На телефоне список записавшихся ниже списка занятий: прокручиваем к нему при выборе.
+  useEffect(() => { if (sel) head.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [sel])
 
   useEffect(() => {
     (async () => {
@@ -51,7 +58,7 @@ export default function Today() {
     <div className="ui-stack">
       <div>
         <h2 className="ui-page-title">Занятия на сегодня</h2>
-        {today && <p className="ui-muted" style={{ margin: 0, textTransform: 'capitalize' }}>{fmtDate(today)}</p>}
+        {today && <p className="ui-muted" style={{ margin: 0 }}>{fmtDate(today)}</p>}
       </div>
       {error && <Alert>{error}</Alert>}
       {sessions.length === 0 && <Alert info>На сегодня занятий в вашем лагере нет.</Alert>}
@@ -70,7 +77,7 @@ export default function Today() {
 
       {sel && (
         <>
-          <h3 className="ui-card__title" style={{ margin: 0 }}>Записавшиеся: {sel.facility_name}, {sel.start_time}</h3>
+          <h3 ref={head} className="ui-card__title" style={{ margin: 0, scrollMarginTop: 80 }}>Записавшиеся: {sel.facility_name}, {sel.start_time}</h3>
           {!roster ? (error ? null : <p className="ui-muted">Загрузка…</p>) : (
             <>
               <StatCard tone="yellow" label="Посещаемость" value={`${came} из ${roster.length}`}
