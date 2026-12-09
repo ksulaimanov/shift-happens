@@ -1,9 +1,21 @@
 import { AppShell, useTab } from '../../components'
+import ApprovalsTab from './ApprovalsTab'
+import OccupancyTab from './OccupancyTab'
+import UploadTab from './UploadTab'
 
-// Заглушка: экраны роли делает отдельный исполнитель в этой папке.
-const NAV = [{ key: 'home', label: 'Комендант' }]
+const NAV = [
+  { key: 'upload', label: 'Загрузка списка' },
+  { key: 'approvals', label: 'Подтверждения' },
+  { key: 'occupancy', label: 'Заселённость' },
+]
 
 export default function Commandant() {
   const [tab, setTab] = useTab(NAV)
-  return <AppShell nav={NAV} active={tab} onChange={setTab}><h2 className="ui-page-title">Комендант</h2></AppShell>
+  return (
+    <AppShell nav={NAV} active={tab} onChange={setTab}>
+      {tab === 'upload' && <UploadTab />}
+      {tab === 'approvals' && <ApprovalsTab />}
+      {tab === 'occupancy' && <OccupancyTab />}
+    </AppShell>
+  )
 }
