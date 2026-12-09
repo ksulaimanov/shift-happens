@@ -35,7 +35,14 @@ export function useLiveEvents(onEvent: (type: LiveEventType, data: unknown) => v
 
     if (token && 'EventSource' in window) {
       try {
-        es = new EventSource(`/api/events?token=${encodeURIComponent(token)}`)
+        // Напрямую на бэкенд (не через /api прокси vite): прокси dev/preview-сервера
+        // (http-proxy-3) буферизует потоковые chunked-ответы и не пропускает SSE —
+        // ни заголовки, ни события не доходят до браузера (воспроизведено curl'ом
+        // напрямую в 8000 против через 5173/любой vite-прокси). Бэкенд слушает тот
+        // же хост на порту 8000 (см. run.sh), CORS уже открыт (allow_origins=["*"]),
+        // токен в query — withCredentials не нужен, кросс-origin EventSource работает.
+        const backendOrigin = `${location.protocol}//${location.hostname}:8000`
+        es = new EventSource(`${backendOrigin}/api/events?token=${encodeURIComponent(token)}`)
       } catch {
         es = null
       }
