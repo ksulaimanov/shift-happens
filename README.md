@@ -55,7 +55,41 @@ pytest -q                   # все тесты, включая сверку all
 | instructor  | 9006    | 4568 | Исаев Нурлан (инструктор)                      | Лагерь 2700       |
 | manager     | 9004    | 5678 | Асанов Бакыт (руководитель)                    | оба лагеря        |
 
-Вход: `POST /auth/login {"tabno": "...", "pin": "..."}` — в ответе приходит `camp`.
+Вход: `POST /auth/login {"tabno": "...", "pin": "..."}` — в ответе `access_token` (Bearer).
+Остальные эндпоинты требуют заголовок `Authorization: Bearer <access_token>`.
+
+Дата "сегодня" для системы зафиксирована на `2026-12-10` (переменная окружения
+`DEMO_TODAY=YYYY-MM-DD`, если нужно переопределить) — от неё считается
+недельное расписание спортзала и активные проживания.
+
+### Эндпоинты API
+
+Расселение (`backend/app/routers/allocation.py`, `approvals.py`, `occupancy.py`):
+
+| Метод | Путь | Роль | Описание |
+|---|---|---|---|
+| POST | `/api/shifts/upload` | commandant, manager | Загрузка xlsx-волны (листы «Заезд»/«Выезд») → `allocate()` → `run_id`. Ошибки формата — 400 со списком. |
+| GET | `/api/allocation/{run_id}` | commandant, manager | Размещения прогона с объяснением, не хватившие места, KPI. |
+| GET | `/api/approvals?camp=` | commandant, manager | Список размещений, ожидающих подтверждения. |
+| POST | `/api/approvals/{id}/approve` | commandant | Подтвердить размещение. |
+| POST | `/api/approvals/{id}/reject` | commandant | Отклонить → новое предложение (или unplaced). |
+| GET | `/api/occupancy?camp=` | commandant, manager | Занятость по корпусам + список комнат с жильцами. |
+
+Спорт и профиль (`backend/app/routers/sport.py`):
+
+| Метод | Путь | Роль | Описание |
+|---|---|---|---|
+| GET | `/api/me` | любая | ФИО, лагерь, смена, даты вахты, текущая комната/койка. |
+| GET | `/api/sport/schedule?camp=` | любая | Занятия на 7 дней от `DEMO_TODAY` со свободными местами. |
+| POST | `/api/sport/bookings` | worker | Запись на занятие (вместимость из `sport_facilities`, без превышения, без дублей). |
+| DELETE | `/api/sport/bookings/{id}` | worker | Отмена своей записи. |
+| GET | `/api/me/bookings` | worker | Свои записи. |
+| GET | `/api/sport/sessions?date=` | instructor | Занятия своего лагеря на дату. |
+| GET | `/api/sport/sessions/{id}/roster?date=` | instructor | Список записанных. |
+| POST | `/api/sport/sessions/{id}/attendance` | instructor | Отметить посещение. |
+
+Комендант/инструктор/вахтовик видят только свой `camp`, руководитель — оба
+(без `camp` в запросе или с явным выбором).
 
 ### Workflow подтверждения расселения
 
