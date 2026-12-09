@@ -33,6 +33,13 @@ router = APIRouter(prefix="/api", tags=["allocation"])
 # это информационные уведомления об уже СОСТОЯВШЕМСЯ временном размещении).
 _UNPLACED_CODES = ("NO_BED_IN_CAMP", "female_floor_full")
 
+# Колонки листов «Заезд»/«Выезд» (позиции 1..9; в нулевой колонке «№»): так их читает alloc._parse_wave_sheet
+_REQUIRED_COLUMNS = ["Таб. №", "ФИО", "Пол", "Подразделение", "Должность", "Смена", "Лагерь", "Дата заезда", "Дата выезда"]
+
+
+def _bad(message: str) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"errors": [message]})
+
 
 def _effective_camp(user: User, requested_camp: str | None) -> str | None:
     """Комендант (user.camp не None) видит только свой лагерь — запрос с
@@ -54,17 +61,25 @@ async def upload_shift_wave(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("commandant", "manager")),
 ):
+    name = file.filename or ""
+    if not name.lower().endswith((".xlsx", ".xlsm")):
+        return _bad(f"Файл «{name or 'без имени'}» не подходит: нужен файл Excel в формате .xlsx. "
+                    "Сохраните список в Excel как «Книга Excel (.xlsx)» и загрузите снова")
     content = await file.read()
+    if not content:
+        return _bad("Файл пустой. Выберите список отдела кадров в формате .xlsx")
 
     try:
         wb = openpyxl.load_workbook(BytesIO(content), data_only=True)
-    except Exception as exc:  # noqa: BLE001 — любая ошибка разбора файла = 400, не 500
-        return JSONResponse(status_code=400, content={"errors": [f"Не удалось открыть файл как Excel: {exc}"]})
+    except Exception:  # noqa: BLE001 — любая ошибка разбора файла = 400, не 500
+        return _bad("Файл повреждён или не является книгой Excel. "
+                    "Откройте его в Excel, сохраните как .xlsx и загрузите снова")
 
     errors: list[str] = []
     for sheet_name in ("Заезд", "Выезд"):
         if sheet_name not in wb.sheetnames:
-            errors.append(f"В файле нет листа «{sheet_name}»")
+            errors.append(f"В файле нет листа «{sheet_name}». Найдены листы: "
+                          + (", ".join(f"«{n}»" for n in wb.sheetnames) or "нет"))
     if errors:
         return JSONResponse(status_code=400, content={"errors": errors})
 
@@ -72,14 +87,24 @@ async def upload_shift_wave(
 
     def parse_sheet(name: str) -> list[alloc.Person]:
         ws = wb[name]
-        header_found = any(row[0] == "№" for row in ws.iter_rows(values_only=True))
-        if not header_found:
-            errors.append(f"На листе «{name}» не найдена строка заголовка (ячейка «№»)")
+        header = next((row for row in ws.iter_rows(values_only=True) if row and row[0] == "№"), None)
+        if header is None:
+            errors.append(f"На листе «{name}» не найдена строка заголовка: в первой колонке должна быть ячейка «№»")
+            return []
+        titles = [str(c).strip() if c is not None else "" for c in header]
+        missing = [c for c in _REQUIRED_COLUMNS if c not in titles]
+        if missing:
+            errors.append(f"На листе «{name}» нет колонок: " + ", ".join(f"«{c}»" for c in missing))
+            return []
+        if titles[1:10] != _REQUIRED_COLUMNS:
+            errors.append(f"На листе «{name}» колонки идут в другом порядке. Нужен порядок: № | "
+                          + " | ".join(_REQUIRED_COLUMNS))
             return []
         try:
             people = alloc._parse_wave_sheet(ws, state.employees)
-        except Exception as exc:  # noqa: BLE001 — например, нечитаемая дата заезда/выезда
-            errors.append(f"Лист «{name}»: не удалось разобрать данные — {exc}")
+        except Exception:  # noqa: BLE001 — нечитаемая дата, неполная строка и т. п.
+            errors.append(f"Лист «{name}»: не удалось прочитать строки списка. Проверьте, что даты записаны "
+                          "как ДД.ММ.ГГГГ и во всех строках заполнены колонки до «Дата выезда»")
             return []
         if not people:
             errors.append(f"На листе «{name}» нет ни одной строки с таб. №")
@@ -110,6 +135,20 @@ async def upload_shift_wave(
     }
 
 
+@router.get("/allocation/latest")
+def get_latest_allocation_run(
+    camp: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("commandant", "manager")),
+):
+    """Последняя загрузка списка — чтобы коллега из другого лагеря или руководитель
+    видели результат, не загружая файл заново (базовый прогон seed без файла не считается)."""
+    run = db.query(AllocationRun).filter(AllocationRun.wave_file.is_not(None)).order_by(AllocationRun.id.desc()).first()
+    if run is None:
+        raise HTTPException(status_code=404, detail="Списки на вахту ещё не загружались")
+    return _run_payload(db, run, _effective_camp(current_user, camp))
+
+
 @router.get("/allocation/{run_id}")
 def get_allocation_run(
     run_id: int,
@@ -120,8 +159,11 @@ def get_allocation_run(
     run = db.get(AllocationRun, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="Прогон расселения не найден")
+    return _run_payload(db, run, _effective_camp(current_user, camp))
 
-    effective_camp = _effective_camp(current_user, camp)
+
+def _run_payload(db: Session, run: AllocationRun, effective_camp: str | None) -> dict:
+    run_id = run.id
 
     stay_rows = (
         db.query(Stay, Bed.bed_code, Room.room_number, Building.code, Building.camp)
