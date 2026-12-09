@@ -42,3 +42,8 @@
 .exp-room__head { display: flex; align-items: center; gap: var(--sp-2); font-weight: 500; margin-bottom: var(--sp-1); }
 .exp-room ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-body-sm); }
 .exp-room li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-1) 0; }
+
+/* Цели касания на телефоне не меньше 44px */
+@media (max-width: 768px) {
+  .seg__btn, .req__body .ui-btn--small, .toolbar .ui-btn--small, .check__head .ui-btn--small { min-height: 44px; }
+}
