@@ -2,7 +2,7 @@
 
 Файл создаёт `node scripts/ky_review.mjs`, руками не правится. Источники строк: `frontend/src/i18n/common.ts` и `frontend/src/pages/<роль>/strings.ts`. Это черновой перевод, его нужно проверить носителю языка.
 
-Всего ключей: 157. Переведено: 157. Без кыргызского перевода: 0.
+Всего ключей: 349. Переведено: 349. Без кыргызского перевода: 0.
 
 ## Ключи без кыргызского перевода
 
@@ -13,6 +13,191 @@
 | Ключ | Русский | Кыргызский |
 |---|---|---|
 | `app.name` | Альянс Алтын | Альянс Алтын |
+| `camp.Лагерь 2700` | Лагерь 2700 | 2700 лагери |
+| `camp.Пионерский лагерь` | Пионерский лагерь | Пионер лагери |
+| `commandant.appr.approved` | {fio}: размещение подтверждено, {where} | {fio}: жайгаштыруу бекитилди, {where} |
+| `commandant.appr.arrow` | переезд в | которулуу |
+| `commandant.appr.busy` | Выполняется | Аткарылууда |
+| `commandant.appr.confirm` | Подтвердить | Бекитүү |
+| `commandant.appr.decision` | Решение | Чечим |
+| `commandant.appr.empty` | Очередь пуста | Кезек бош |
+| `commandant.appr.emptyHint` | Нет размещений, ожидающих подтверждения. | Бекитүүнү күткөн жайгаштыруу жок. |
+| `commandant.appr.from` | Откуда | Кайдан |
+| `commandant.appr.homeBed` | закреплённая койка | бекитилген төшөк |
+| `commandant.appr.loading` | Загрузка очереди | Кезек жүктөлүүдө |
+| `commandant.appr.noBed` | Койки нет | Төшөк жок |
+| `commandant.appr.noHome.default` | место не закреплено | орун бекитилген эмес |
+| `commandant.appr.noHome.female_floor_full` | женский этаж П3 заполнен | П3 аялдар кабаты толду |
+| `commandant.appr.noHome.new_employee` | новый сотрудник | жаңы кызматкер |
+| `commandant.appr.noReason` | не указана | көрсөтүлгөн эмес |
+| `commandant.appr.prevBed` | прежняя койка | мурунку төшөк |
+| `commandant.appr.proposed` | предложено | сунушталды |
+| `commandant.appr.reason` | Причина: {reason} | Себеби: {reason} |
+| `commandant.appr.reject` | Отклонить | Четке кагуу |
+| `commandant.appr.rejectedNew` | {fio}: отказ принят, новое предложение, {where}, ожидает подтверждения | {fio}: баш тартуу кабыл алынды, жаңы сунуш, {where}, бекитүүнү күтүүдө |
+| `commandant.appr.rejectedUnplaced` | {fio}: отказ принят, места не нашлось. {reason} | {fio}: баш тартуу кабыл алынды, орун табылган жок. {reason} |
+| `commandant.appr.repairRoom` | Комната на ремонте | Бөлмө ремонттоодо |
+| `commandant.appr.title` | Подтверждения размещений | Жайгаштырууларды бекитүү |
+| `commandant.appr.to` | Куда | Кайда |
+| `commandant.appr.where` | корпус {corpus}, комната {room}, койка {bed} | {corpus} корпусу, {room} бөлмөсү, {bed} төшөгү |
+| `commandant.appr.whereRoom` | корпус {corpus}, комната {room} | {corpus} корпусу, {room} бөлмөсү |
+| `commandant.cat.door_lock` | Дверь и замок | Эшик жана кулпу |
+| `commandant.cat.electricity` | Электрика | Электр |
+| `commandant.cat.furniture` | Мебель | Эмерек |
+| `commandant.cat.heating` | Отопление | Жылытуу |
+| `commandant.cat.other` | Другое | Башка |
+| `commandant.cat.plumbing` | Сантехника | Сантехника |
+| `commandant.chess.allCorpora` | Все корпуса | Бардык корпустар |
+| `commandant.chess.approval` | Статус | Статус |
+| `commandant.chess.approvalOk` | Подтверждено | Бекитилген |
+| `commandant.chess.approvalPending` | Ожидает подтверждения | Бекитүүнү күтүүдө |
+| `commandant.chess.bed` | Койка {n} | {n}-төшөк |
+| `commandant.chess.bedFree` | Свободна | Бош |
+| `commandant.chess.bedRepair` | Койка выведена из обращения | Төшөк колдонуудан чыгарылган |
+| `commandant.chess.beds` | Коек: {n} | Төшөк: {n} |
+| `commandant.chess.camp` | Лагерь | Лагерь |
+| `commandant.chess.close` | Закрыть карточку комнаты | Бөлмө карточкасын жабуу |
+| `commandant.chess.corpusFilter` | Фильтр по корпусу | Корпус боюнча чыпка |
+| `commandant.chess.dates` | Даты | Күндөрү |
+| `commandant.chess.datesUnknown` | даты не указаны | күндөрү көрсөтүлгөн эмес |
+| `commandant.chess.empty` | Нет данных по корпусам | Корпустар боюнча маалымат жок |
+| `commandant.chess.emptyHint` | Для выбранного лагеря корпуса не найдены. Проверьте данные расселения. | Тандалган лагерь үчүн корпустар табылган жок. Жайгаштыруу маалыматын текшериңиз. |
+| `commandant.chess.estimated` | Бэкенд пока не отдаёт вместимость комнат: число коек в комнатах оценено по данным корпуса. Свободные места по корпусу в сумме совпадают с таблицей заселённости. | Бэкенд бөлмөлөрдүн батыруучулугун азырынча бербейт: бөлмөлөрдөгү төшөктөрдүн саны корпустун маалыматы боюнча бааланды. Корпус боюнча бош орундардын жыйындысы толуулук таблицасы менен дал келет. |
+| `commandant.chess.female` | Женский этаж | Аялдар кабаты |
+| `commandant.chess.femaleMark` | Ж | А |
+| `commandant.chess.fio` | ФИО | Аты-жөнү |
+| `commandant.chess.floor` | Этаж {n} | {n}-кабат |
+| `commandant.chess.legend` | Условные обозначения | Шарттуу белгилер |
+| `commandant.chess.noBeds` | Койки не заведены | Төшөктөр киргизилген эмес |
+| `commandant.chess.residents` | жильцов: {n} | жашоочу: {n} |
+| `commandant.chess.room` | Комната {name} | {name} бөлмөсү |
+| `commandant.chess.roomRepair` | Комната на ремонте | Бөлмө ремонттоодо |
+| `commandant.chess.roomWorks` | Комната работает | Бөлмө иштейт |
+| `commandant.chess.shift` | Смена | Смена |
+| `commandant.chess.shiftUnknown` | смена не указана | смена көрсөтүлгөн эмес |
+| `commandant.chess.tabno` | Таб. № | Таб. № |
+| `commandant.chess.tabnoShort` | таб. № {n} | таб. № {n} |
+| `commandant.chess.taken` | занято {n} из {total} | {total} ичинен {n} ээленген |
+| `commandant.chess.title` | Шахматка коек | Төшөктөр схемасы |
+| `commandant.col.bed` | Койка | Төшөк |
+| `commandant.col.camp` | Лагерь | Лагерь |
+| `commandant.col.corpus` | Корпус | Корпус |
+| `commandant.col.employee` | Сотрудник | Кызматкер |
+| `commandant.col.fio` | ФИО | Аты-жөнү |
+| `commandant.col.free` | Свободно | Бош |
+| `commandant.col.occupied` | Занято | Ээленген |
+| `commandant.col.pending` | Ожидает | Күтүүдө |
+| `commandant.col.reason` | Причина | Себеби |
+| `commandant.col.repair` | На ремонте (коек) | Ремонттогу (төшөк) |
+| `commandant.col.room` | Комната | Бөлмө |
+| `commandant.col.tabno` | Таб. № | Таб. № |
+| `commandant.col.total` | Всего мест | Бардыгы орун |
+| `commandant.col.type` | Тип размещения | Жайгаштыруу түрү |
+| `commandant.corpus` | Корпус {name} | {name} корпусу |
+| `commandant.kpi.pendingHint` | решает комендант | комендант чечет |
+| `commandant.kpi.placed` | Заселено | Жайгаштырылды |
+| `commandant.kpi.placedHint` | размещения подтверждены | жайгаштыруулар бекитилди |
+| `commandant.kpi.unplacedHint` | нужны ручные решения | кол менен чечүү керек |
+| `commandant.loading` | Загрузка данных | Маалымат жүктөлүүдө |
+| `commandant.occ.collapse` | Скрыть жильцов | Жашоочуларды жашыруу |
+| `commandant.occ.emptyRoom` | Комната пуста | Бөлмө бош |
+| `commandant.occ.emptyRooms` | Пустых комнат: {n} | Бош бөлмөлөр: {n} |
+| `commandant.occ.expand` | Показать жильцов | Жашоочуларды көрсөтүү |
+| `commandant.occ.noCorpora` | Корпуса не найдены | Корпустар табылган жок |
+| `commandant.occ.noMatches` | Ничего не найдено. Проверьте написание ФИО или табельный номер. | Эч нерсе табылган жок. Аты-жөнүн жазылышын же табель номерин текшериңиз. |
+| `commandant.occ.noResidents` | В корпусе сейчас нет жильцов. | Корпуста азыр жашоочу жок. |
+| `commandant.occ.note` | Места в комнатах на ремонте не входят в «Всего мест». Ожидающие подтверждения койки зарезервированы, но не считаются занятыми. | Ремонттогу бөлмөлөрдөгү орундар «Бардыгы орун» ичине кирбейт. Бекитүүнү күткөн төшөктөр сакталган, бирок ээленген деп эсептелбейт. |
+| `commandant.occ.search` | Поиск жильца | Жашоочуну издөө |
+| `commandant.occ.searchHint` | ФИО, табельный номер или комната | Аты-жөнү, табель номери же бөлмө |
+| `commandant.occ.title` | Заселённость корпусов | Корпустардын толуулугу |
+| `commandant.reason.female_floor_full` | Женский этаж заполнен | Аялдар кабаты толду |
+| `commandant.reason.new_employee` | Новый сотрудник | Жаңы кызматкер |
+| `commandant.reason.overflow` | Переполнение корпуса | Корпус толуп кетти |
+| `commandant.reason.repair` | Ремонт комнаты | Бөлмө ремонттоодо |
+| `commandant.refresh` | Обновить | Жаңыртуу |
+| `commandant.req.assignee` | Исполнитель | Аткаруучу |
+| `commandant.req.assigneeHint` | Кто выполнит работу. Поле обязательно. | Ишти ким аткарат. Милдеттүү талаа. |
+| `commandant.req.assigneeLabel` | Исполнитель | Аткаруучу |
+| `commandant.req.author` | Кто подал | Ким берди |
+| `commandant.req.busy` | Выполняется | Аткарылууда |
+| `commandant.req.cancel` | Отмена | Жокко чыгаруу |
+| `commandant.req.category` | Категория | Категория |
+| `commandant.req.comment` | Комментарий | Комментарий |
+| `commandant.req.commentHint` | Причина отказа, её увидит автор заявки. Поле обязательно. | Баш тартуунун себеби, аны арыз ээси көрөт. Милдеттүү талаа. |
+| `commandant.req.commentLabel` | Комментарий | Комментарий |
+| `commandant.req.confirmReject` | Отклонить заявку | Арызды четке кагуу |
+| `commandant.req.confirmTake` | Взять в работу | Ишке алуу |
+| `commandant.req.created` | Подана | Берилген |
+| `commandant.req.done.done` | Заявка № {id} отмечена выполненной. | № {id} арыз аткарылды деп белгиленди. |
+| `commandant.req.done.reject` | Заявка № {id} отклонена. | № {id} арыз четке кагылды. |
+| `commandant.req.done.take` | Заявка № {id} взята в работу. | № {id} арыз ишке алынды. |
+| `commandant.req.empty` | Заявок пока нет | Азырынча арыз жок |
+| `commandant.req.emptyFilter` | По выбранным фильтрам заявок нет | Тандалган чыпкалар боюнча арыз жок |
+| `commandant.req.emptyFilterHint` | Смените статус или срочность. | Статусту же шашылыштыкты өзгөртүңүз. |
+| `commandant.req.emptyHint` | Когда жильцы подадут заявки, они появятся здесь, срочные сверху. | Жашоочулар арыз бергенде, алар ушул жерде чыгат, шашылыштары үстүндө. |
+| `commandant.req.filter.all` | Все | Баары |
+| `commandant.req.filter.done` | Выполнены | Аткарылган |
+| `commandant.req.filter.in_progress` | В работе | Иште |
+| `commandant.req.filter.new` | Новые | Жаңы |
+| `commandant.req.filter.rejected` | Отклонены | Четке кагылган |
+| `commandant.req.finish` | Выполнено | Аткарылды |
+| `commandant.req.history` | История статусов | Статустардын тарыхы |
+| `commandant.req.number` | Номер | Номери |
+| `commandant.req.reject` | Отклонить | Четке кагуу |
+| `commandant.req.room` | Комната | Бөлмө |
+| `commandant.req.status.done` | Выполнена | Аткарылды |
+| `commandant.req.status.in_progress` | В работе | Иште |
+| `commandant.req.status.new` | Новая | Жаңы |
+| `commandant.req.status.rejected` | Отклонена | Четке кагылды |
+| `commandant.req.statusFilter` | Фильтр по статусу | Статус боюнча чыпка |
+| `commandant.req.take` | Взять в работу | Ишке алуу |
+| `commandant.req.title` | Заявки на обслуживание | Тейлөө арыздары |
+| `commandant.req.urgency.all` | Любая срочность | Каалаган шашылыштык |
+| `commandant.req.urgency.urgent` | Срочные | Шашылыш |
+| `commandant.req.urgencyFilter` | Фильтр по срочности | Шашылыштык боюнча чыпка |
+| `commandant.req.urgentBadge` | Авария | Авария |
+| `commandant.reset.after` | После сброса вернутся исходные данные демо. Действие нельзя отменить. | Баштапкы абалга келтиргенден кийин демонун баштапкы маалыматы кайтарылат. Аракетти кайтарууга болбойт. |
+| `commandant.reset.busy` | Идёт сброс | Аткарылууда |
+| `commandant.reset.button` | Сбросить демо | Демону баштапкы абалга келтирүү |
+| `commandant.reset.cancel` | Отмена | Жокко чыгаруу |
+| `commandant.reset.confirm` | Сбросить | Баштапкы абалга келтирүү |
+| `commandant.reset.done` | Демо сброшено: исходные данные восстановлены, загруженные списки, размещения и заявки удалены. | Демо баштапкы абалга келтирилди: баштапкы маалымат калыбына келди, жүктөлгөн тизмелер, жайгаштыруулар жана арыздар өчүрүлдү. |
+| `commandant.reset.item1` | загруженные списки на вахту; | жүктөлгөн вахта тизмелери; |
+| `commandant.reset.item2` | все размещения и подтверждения; | бардык жайгаштыруулар жана бекитүүлөр; |
+| `commandant.reset.item3` | заявки на обслуживание и уведомления. | тейлөө арыздары жана билдирмелер. |
+| `commandant.reset.lead` | Будет удалено: | Төмөнкүлөр өчүрүлөт: |
+| `commandant.reset.title` | Сбросить демо-данные | Демо маалыматты баштапкы абалга келтирүү |
+| `commandant.shift.day` | Дневная | Күндүзгү |
+| `commandant.shift.night` | Ночная | Түнкү |
+| `commandant.state.day` | Занята, дневная смена | Ээленген, күндүзгү смена |
+| `commandant.state.free` | Свободна | Бош |
+| `commandant.state.night` | Занята, ночная смена | Ээленген, түнкү смена |
+| `commandant.state.occupied` | Занята, смена не указана | Ээленген, смена көрсөтүлгөн эмес |
+| `commandant.state.pending` | Ожидает подтверждения | Бекитүүнү күтүүдө |
+| `commandant.state.repair` | Ремонт | Ремонт |
+| `commandant.tab.approvals` | Подтверждения | Бекитүүлөр |
+| `commandant.tab.chess` | Шахматка | Төшөк схемасы |
+| `commandant.tab.occupancy` | Заселённость | Толуулук |
+| `commandant.tab.requests` | Заявки | Арыздар |
+| `commandant.tab.upload` | Загрузка списка | Тизмени жүктөө |
+| `commandant.type.needs_approval` | Резерв, нужно подтверждение | Резерв, бекитүү керек |
+| `commandant.type.permanent` | Постоянное | Туруктуу |
+| `commandant.type.temporary` | Временное | Убактылуу |
+| `commandant.unplaced.last` | Последняя загрузка: файл {file}. Список обновляется после каждой загрузки. | Акыркы жүктөө: {file} файлы. Тизме ар бир жүктөөдөн кийин жаңыланат. |
+| `commandant.unplaced.none` | Все сотрудники из списка размещены | Тизмедеги бардык кызматкерлер жайгаштырылды |
+| `commandant.unplaced.title` | Не хватило мест | Орун жетишпеди |
+| `commandant.upload.busy` | Идёт расселение | Жайгаштыруу жүрүүдө |
+| `commandant.upload.demoNote` | Для повторного показа можно вернуть исходные данные демо. | Кайра көрсөтүү үчүн демонун баштапкы маалыматын кайтарса болот. |
+| `commandant.upload.hint` | Файл Excel отдела кадров с листами «Заезд» и «Выезд». Расселение выполняется сразу после загрузки. | Кадрлар бөлүмүнүн «Заезд» жана «Выезд» барактары бар Excel файлы. Жайгаштыруу жүктөлгөндөн кийин дароо аткарылат. |
+| `commandant.upload.noFile` | Файл не выбран | Файл тандалган жок |
+| `commandant.upload.noStays` | В этом прогоне нет размещений | Бул прогондо жайгаштыруу жок |
+| `commandant.upload.pick` | Выбрать файл Excel | Excel файлын тандоо |
+| `commandant.upload.processing` | Файл обрабатывается, подождите | Файл иштетилүүдө, күтө туруңуз |
+| `commandant.upload.resultLast` | Последняя загрузка: файл {file}, прогон № {run}. | Акыркы жүктөө: {file} файлы, прогон № {run}. |
+| `commandant.upload.resultNew` | Файл {file}: заезд {arrivals}, выезд {departures}. Прогон № {run}. | {file} файлы: келүү {arrivals}, кетүү {departures}. Прогон № {run}. |
+| `commandant.upload.stays` | Размещения | Жайгаштыруулар |
+| `commandant.upload.submit` | Загрузить и расселить | Жүктөп, жайгаштыруу |
+| `commandant.upload.title` | Загрузка списка на вахту | Вахтага тизмени жүктөө |
 | `error.NO_BED_IN_CAMP` | В лагере нет свободных коек на эту смену | Лагерде бул смена үчүн бош керебет жок |
 | `error.already_booked` | Вы уже записаны на это занятие | Сиз бул сабакка жазылып калгансыз |
 | `error.booking_not_found` | Запись не найдена | Жазуу табылган жок |
@@ -82,6 +267,13 @@
 | `login.submit` | Войти | Кирүү |
 | `login.tabno` | Табельный номер | Табелдик номер |
 | `login.title` | Вход в систему вахтовых лагерей | Вахта лагерлеринин тутумуна кирүү |
+| `manager.kpi.free` | Свободно | Бош |
+| `manager.kpi.occupied` | Занято | Ээленген |
+| `manager.kpi.total` | Мест всего | Бардыгы орун |
+| `manager.note` | Сводка по обоим лагерям. Строку корпуса можно раскрыть до списка жильцов. | Эки лагер боюнча жыйынтык. Корпустун саптарын жашоочулардын тизмесине чейин ачса болот. |
+| `manager.tab.chess` | Шахматка | Төшөк схемасы |
+| `manager.tab.overview` | Заселённость | Толуулук |
+| `manager.title` | Заселённость лагерей | Лагерлердин толуулугу |
 | `nav.sections` | Разделы | Бөлүмдөр |
 | `notification.request_done` | Заявка №{id} выполнена | №{id} арыз аткарылды |
 | `notification.request_in_progress` | Заявка №{id} взята в работу | №{id} арыз иштетилүүдө |
