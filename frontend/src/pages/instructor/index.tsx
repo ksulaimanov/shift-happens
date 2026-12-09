@@ -1,9 +1,10 @@
 import { AppShell, useTab } from '../../components'
+import Today from './Today'
+import './instructor.css'
 
-// Заглушка: экраны роли делает отдельный исполнитель в этой папке.
-const NAV = [{ key: 'home', label: 'Инструктор' }]
+const NAV = [{ key: 'today', label: 'Занятия' }]
 
 export default function Instructor() {
   const [tab, setTab] = useTab(NAV)
-  return <AppShell nav={NAV} active={tab} onChange={setTab}><h2 className="ui-page-title">Инструктор</h2></AppShell>
+  return <AppShell nav={NAV} active={tab} onChange={setTab} mobile><Today /></AppShell>
 }
