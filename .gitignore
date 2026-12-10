@@ -21,6 +21,9 @@ dist-ssr/
 *.sqlite
 *.sqlite3
 
+# Docker офлайн-перенос (scripts/docker-save.sh)
+*.tar
+
 # OS / editors
 .DS_Store
 .vscode/

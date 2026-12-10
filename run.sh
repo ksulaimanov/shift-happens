@@ -134,14 +134,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         self._proxy("POST")
 
+    def do_PATCH(self):
+        self._proxy("PATCH")
+
     def do_DELETE(self):
         self._proxy("DELETE")
 
     def log_message(self, fmt, *args):
         pass
 
-socketserver.TCPServer.allow_reuse_address = True
-with socketserver.TCPServer(("0.0.0.0", port), Handler) as httpd:
+class Server(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    # Один клиент с зависшим потоковым /api-запросом не должен блокировать
+    # остальных — однопоточный TCPServer именно так и делал.
+    allow_reuse_address = True
+    daemon_threads = True
+
+with Server(("0.0.0.0", port), Handler) as httpd:
     httpd.serve_forever()
 PYEOF
 )

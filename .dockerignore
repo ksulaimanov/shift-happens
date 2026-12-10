@@ -1,0 +1,21 @@
+# Критично: без этого в образ попадает локальная BД хоста (backend/shift_happens.db),
+# она уже существует на месте симлинка из docker-entrypoint.sh, и volume для
+# персистентности БД фактически не используется — каждый рестарт контейнера
+# выглядит как "файл отсутствует" и сбрасывает демо заново.
+backend/shift_happens.db
+backend/*.db
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/*.log
+
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+.git/
+.github/
+docs/video/
+*.md
+*.tar
+.DS_Store

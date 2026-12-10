@@ -1,0 +1,20 @@
+# Запуск: docker compose up --build
+# Адреса: http://localhost:5173 (на этом компьютере), http://<IP ноутбука>:5173 (с телефона
+# в той же Wi-Fi сети — узнать IP так же, как для run.sh, см. docs/demo.md).
+# RESET=1 docker compose up — сбросить демо-БД при старте контейнера.
+services:
+  shift-happens:
+    build: .
+    image: shift-happens:latest
+    ports:
+      - "8000:8000"
+      - "5173:5173"
+    environment:
+      DEMO_TODAY: "2026-12-10"
+      RESET: "${RESET:-0}"
+    volumes:
+      - shift-happens-db:/app/data/db
+    restart: unless-stopped
+
+volumes:
+  shift-happens-db:
