@@ -132,6 +132,19 @@ def test_gender_temporary_female_room_in_p4(state):
     assert verify_invariants(state) == []  # даты не пересекаются
 
 
+def test_gender_floor_normalizes_non_canonical_stored_gender(state):
+    """Нестрогая запись пола в уже сохранённом проживании ("ж" строчными,
+    латинская "m") не должна маскировать нарушение правила женского этажа —
+    /api/checks сравнивает нормализованный пол, не трогая allocate()."""
+    _, (male_bed, _) = _free_room(state, "П3", female=True)
+    state.occupancy[male_bed] = [_stay("m1", gender="m")]  # латинская m, строчная
+    assert _codes(state) == ["GENDER_FLOOR"]
+
+    _, (female_bed, _) = _free_room(state, "П2")
+    state.occupancy[female_bed] = [_stay("f1", gender=" ж ")]  # пробелы, строчная
+    assert _codes(state) == ["GENDER_FLOOR"]
+
+
 def test_catches_repair_room(state):
     room, (bed, _) = _free_room(state, "П2")
     state.rooms[room.room_id] = alloc.Room(**{**room.__dict__, "status": "на ремонте"})

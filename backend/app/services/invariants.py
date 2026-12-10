@@ -13,6 +13,17 @@ import allocation as alloc
 from app.config import get_demo_today
 
 
+def _norm_gender(value: str | None) -> str | None:
+    """Защитная нормализация для сравнения: в базе теоретически может
+    остаться проживание со старой/нестрогой записью пола (например, из
+    данных, загруженных до валидации в allocation._parse_wave_sheet).
+    Используется только для сравнения здесь, в БД ничего не переписывает."""
+    if not value:
+        return value
+    normalized = str(value).strip().upper().replace("M", "М")
+    return normalized if normalized in ("М", "Ж") else value
+
+
 def _person(stay: alloc.Stay) -> dict:
     return {
         "tabno": stay.tabno, "fio": stay.fio, "shift": stay.shift,
@@ -79,19 +90,20 @@ def verify_invariants(state: alloc.State, camp: str | None = None, today: date |
             violations.append(_violation("SHIFT_MIX", state, None, room_id, mixed))
 
         for bed_id, s in entries:
-            if s.gender is None:
+            gender = _norm_gender(s.gender)
+            if gender is None:
                 continue
             if room.female_floor:
-                bad = s.gender != "Ж"
-            elif s.gender == "Ж":
+                bad = gender != "Ж"
+            elif gender == "Ж":
                 # женщина вне женского этажа допустима только во временно женской комнате П4
                 bad = room.corpus != "П4" or any(
-                    o.gender == "М" and o.overlaps(s.check_in, s.check_out) for _, o in entries
+                    _norm_gender(o.gender) == "М" and o.overlaps(s.check_in, s.check_out) for _, o in entries
                 )
             else:
                 # мужчина во временно женской комнате П4 (там на эти даты живёт женщина)
                 bad = room.corpus == "П4" and any(
-                    o.gender == "Ж" and o.overlaps(s.check_in, s.check_out) for _, o in entries
+                    _norm_gender(o.gender) == "Ж" and o.overlaps(s.check_in, s.check_out) for _, o in entries
                 )
             if bad:
                 violations.append(_violation("GENDER_FLOOR", state, bed_id, room_id, [s]))
