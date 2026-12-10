@@ -7,7 +7,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_PORT="${BACKEND_PORT:-8000}"
 FRONT_PORT="${FRONT_PORT:-5173}"
 VENV="$ROOT/backend/.venv"
-PY="$VENV/bin/python"
 
 die() { echo "ОШИБКА: $*" >&2; exit 1; }
 warn() { echo "ПРЕДУПРЕЖДЕНИЕ: $*" >&2; }
@@ -28,29 +27,38 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-# Свободен ли порт (python есть всегда: он нужен бэкенду)
+# Свободен ли порт ($PY задаётся ниже, до вызова port_busy он уже определён)
 port_busy() {
-  python3 -c "import socket,sys; s=socket.socket(); s.settimeout(0.5); sys.exit(0 if s.connect_ex(('127.0.0.1', int(sys.argv[1])))==0 else 1)" "$1" 2>/dev/null
+  "$PY" -c "import socket,sys; s=socket.socket(); s.settimeout(0.5); sys.exit(0 if s.connect_ex(('127.0.0.1', int(sys.argv[1])))==0 else 1)" "$1" 2>/dev/null
 }
 
 wait_http() { # url, секунды
   for _ in $(seq 1 "$2"); do
-    python3 -c "import urllib.request,sys; urllib.request.urlopen(sys.argv[1], timeout=1)" "$1" 2>/dev/null && return 0
+    "$PY" -c "import urllib.request,sys; urllib.request.urlopen(sys.argv[1], timeout=1)" "$1" 2>/dev/null && return 0
     sleep 1
   done
   return 1
 }
 
 # --- проверки окружения ---
-command -v python3 >/dev/null || die "не найден python3. Установите Python 3.11+ и повторите запуск."
+# PY ищется в порядке: python3, python; "-c import sys" отбрасывает команду,
+# если она на PATH, но не исполняется (битый шим/алиас).
+PY=""
+for cand in python3 python; do
+  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c "import sys" >/dev/null 2>&1; then
+    PY="$cand"
+    break
+  fi
+done
+[ -n "$PY" ] || die "не найден Python. Установите Python 3.11+ и повторите запуск."
 command -v node >/dev/null && command -v npm >/dev/null || die "не найдены node/npm. Установите Node.js 20+ и повторите запуск."
 
-PY_VERSION="$(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null)"
-python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null \
+PY_VERSION="$("$PY" --version 2>&1)"
+"$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null \
   || die "нужен Python 3.11 или новее, у вас обнаружен ${PY_VERSION:-неизвестно}. Обновите Python и запустите снова."
 
 NODE_VERSION="$(node --version 2>/dev/null | sed 's/^v//')"
-node -e 'process.exit(parseInt(process.versions.node.split(".")[0], 10) >= 20 ? 0 : 1)' 2>/dev/null \
+node -e 'process.exit(parseInt(process.versions.node) >= 20 ? 0 : 1)' 2>/dev/null \
   || die "нужен Node.js 20 или новее, у вас обнаружен ${NODE_VERSION:-неизвестно}. Обновите Node.js и запустите снова."
 
 for p in "$BACKEND_PORT" "$FRONT_PORT"; do
@@ -59,10 +67,13 @@ done
 [ "$BACKEND_PORT" != "8000" ] && warn "фронт проксирует /api и /auth на порт 8000 (frontend/vite.config.ts); при BACKEND_PORT=$BACKEND_PORT вход с фронта работать не будет."
 
 # --- бэкенд: окружение и зависимости ---
-if [ ! -x "$PY" ]; then
+VENVPY="$VENV/bin/python"
+if [ ! -x "$VENVPY" ]; then
   info "Создаю виртуальное окружение backend/.venv..."
-  python3 -m venv "$VENV" || die "не удалось создать backend/.venv."
+  "$PY" -m venv "$VENV" || die "не удалось создать backend/.venv."
 fi
+# Дальше везде используем $PY — теперь это python из venv, а не системный.
+PY="$VENVPY"
 deps_ok() { "$PY" -c "import fastapi, uvicorn, sqlalchemy, openpyxl, multipart" 2>/dev/null; }
 if deps_ok; then
   info "Зависимости бэкенда уже установлены."
@@ -154,7 +165,7 @@ with Server(("0.0.0.0", port), Handler) as httpd:
 PYEOF
 )
   info "Запускаю фронт на 0.0.0.0:$FRONT_PORT статическим сервером Python (лог: frontend.log)..."
-  python3 -c "$STATIC_SERVER_PY" "$FRONT_PORT" "http://127.0.0.1:$BACKEND_PORT" "$ROOT/frontend/dist" \
+  "$PY" -c "$STATIC_SERVER_PY" "$FRONT_PORT" "http://127.0.0.1:$BACKEND_PORT" "$ROOT/frontend/dist" \
     >"$ROOT/frontend.log" 2>&1 &
   FRONT_PID=$!
 else

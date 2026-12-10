@@ -8,21 +8,47 @@ if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 if not defined BACKEND_PORT set "BACKEND_PORT=8000"
 if not defined FRONT_PORT set "FRONT_PORT=5173"
 set "VENV=%ROOT%\backend\.venv"
-set "PY=%VENV%\Scripts\python.exe"
 
 rem --- проверки окружения ---
-set "SYSPY="
-where py >nul 2>nul && set "SYSPY=py -3"
-if not defined SYSPY where python >nul 2>nul && set "SYSPY=python"
-if not defined SYSPY ( echo ОШИБКА: не найден Python. Установите Python 3.11+ и повторите запуск. & goto :fail )
+rem PY ищется в порядке: py -3, python, python3; заглушка Microsoft Store
+rem (python.exe из WindowsApps, которая просто открывает Store) отбрасывается
+rem проверкой "-c import sys" — у неё это не выполняется, идём к следующему варианту.
+set "PY="
+
+where py >nul 2>nul
+if not errorlevel 1 (
+  py -3 -c "import sys" >nul 2>nul
+  if not errorlevel 1 set "PY=py -3"
+)
+
+if not defined PY (
+  where python >nul 2>nul
+  if not errorlevel 1 (
+    python -c "import sys" >nul 2>nul
+    if not errorlevel 1 set "PY=python"
+  )
+)
+
+if not defined PY (
+  where python3 >nul 2>nul
+  if not errorlevel 1 (
+    python3 -c "import sys" >nul 2>nul
+    if not errorlevel 1 set "PY=python3"
+  )
+)
+
+if not defined PY ( echo ОШИБКА: не найден Python. Установите Python 3.11+ и повторите запуск. & goto :fail )
 where node >nul 2>nul || ( echo ОШИБКА: не найден Node.js. Установите Node.js 20+ и повторите запуск. & goto :fail )
 
-for /f "usebackq delims=" %%v in (`%SYSPY% -c "import platform; print(platform.python_version())" 2^>nul`) do set "PYVER=%%v"
-%SYSPY% -c "import sys; sys.exit(0 if sys.version_info ^>= (3, 11) else 1)" >nul 2>nul
-if errorlevel 1 ( echo ОШИБКА: нужен Python 3.11 или новее, у вас обнаружен %PYVER%. Обновите Python и запустите снова. & goto :fail )
+%PY% -c "import sys; sys.exit(0 if sys.version_info ^>= (3, 11) else 1)" >nul 2>nul
+if errorlevel 1 (
+  for /f "usebackq delims=" %%v in (`%PY% --version 2^>^&1`) do set "PYVER=%%v"
+  echo ОШИБКА: нужен Python 3.11 или новее, у вас обнаружен %PYVER%. Обновите Python и запустите снова.
+  goto :fail
+)
 
 for /f "usebackq delims=" %%v in (`node --version`) do set "NODEVER=%%v"
-node -e "process.exit(parseInt(process.versions.node.split('.')[0],10) ^>= 20 ? 0 : 1)" >nul 2>nul
+node -e "process.exit(parseInt(process.versions.node) ^>= 20 ? 0 : 1)" >nul 2>nul
 if errorlevel 1 ( echo ОШИБКА: нужен Node.js 20 или новее, у вас обнаружен %NODEVER%. Обновите Node.js и запустите снова. & goto :fail )
 
 for %%P in (%BACKEND_PORT% %FRONT_PORT%) do (
@@ -31,10 +57,13 @@ for %%P in (%BACKEND_PORT% %FRONT_PORT%) do (
 if not "%BACKEND_PORT%"=="8000" echo ПРЕДУПРЕЖДЕНИЕ: фронт проксирует /api и /auth на порт 8000 ^(frontend\vite.config.ts^); при другом BACKEND_PORT вход с фронта работать не будет.
 
 rem --- бэкенд: окружение и зависимости ---
-if not exist "%PY%" (
+set "VENVPY=%VENV%\Scripts\python.exe"
+if not exist "%VENVPY%" (
   echo =^> Создаю виртуальное окружение backend\.venv...
-  %SYSPY% -m venv "%VENV%" || ( echo ОШИБКА: не удалось создать backend\.venv. & goto :fail )
+  %PY% -m venv "%VENV%" || ( echo ОШИБКА: не удалось создать backend\.venv. & goto :fail )
 )
+rem Дальше везде используем %PY% — теперь это python.exe из venv, а не системный.
+set "PY=%VENVPY%"
 "%PY%" -c "import fastapi, uvicorn, sqlalchemy, openpyxl, multipart" 2>nul
 if errorlevel 1 (
   echo =^> Устанавливаю зависимости бэкенда ^(нужен интернет^)...
