@@ -901,12 +901,24 @@ def _read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(f, delimiter=";"))
 
 
+_DATE_FORMATS = ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y")
+
+
 def _parse_date(value) -> date:
+    """ДД.ММ.ГГГГ (формат кейса) плюс ГГГГ-ММ-ДД и ДД/ММ/ГГГГ — так встречаются
+    даты в списках, которые готовят в разных версиях Excel/локалях. Настоящая
+    дата Excel (datetime/date) принимается как есть."""
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
         return value
-    return datetime.strptime(str(value).strip(), "%d.%m.%Y").date()
+    text = str(value).strip()
+    for fmt in _DATE_FORMATS:
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    raise ValueError(f"не удалось распознать дату: {value!r}")
 
 
 def load_rooms(path: Path) -> dict[str, Room]:
@@ -1036,30 +1048,138 @@ def build_initial_state(data_dir: Path) -> State:
     return state
 
 
+class WaveValidationError(Exception):
+    """Построчные ошибки листа волны, собранные ВСЕ сразу (не только первая),
+    каждая — с номером строки Excel. `.errors` — список текстов по-русски."""
+
+    def __init__(self, errors: list[str]):
+        super().__init__("; ".join(errors))
+        self.errors = errors
+
+
+# Пол/смена/лагерь из отдела кадров бывают в разном регистре, с пробелами и
+# (для пола) латинской "M" вместо кириллической "М" — визуально одно и то же,
+# но строгое сравнение в allocate() иначе молча ломается (женщина "ж" считается
+# не женщиной, смена "дневная" — не дневной и т. п.). Нормализация — часть
+# разбора листа, сами правила allocate() (_bed_eligible и соседи) не трогаем.
+_GENDER_CANON = {"М": "М", "Ж": "Ж"}
+_SHIFT_CANON = {"дневная": "Дневная", "ночная": "Ночная"}
+_CAMP_CANON = {CAMP_PIONEER.casefold(): CAMP_PIONEER, CAMP_2700.casefold(): CAMP_2700}
+
+
+def _cell(row, idx: int):
+    """Безопасный доступ к ячейке: openpyxl отдаёт укороченный кортеж для
+    "пустых" строк (например, если после них в файле больше нет данных) —
+    row[idx] для несуществующего idx бросал бы IndexError и валил весь лист."""
+    return row[idx] if idx < len(row) else None
+
+
+def _normalize_gender(raw, row_no: int, errors: list[str]) -> str | None:
+    if raw is None or not str(raw).strip():
+        errors.append(f"строка {row_no}: не указан пол")
+        return None
+    normalized = str(raw).strip().upper().replace("M", "М")  # латинская M -> кириллическая М
+    canon = _GENDER_CANON.get(normalized)
+    if canon is None:
+        errors.append(f"строка {row_no}: неизвестное значение пола «{raw}» (допустимо «М» или «Ж»)")
+        return None
+    return canon
+
+
+def _normalize_shift(raw, row_no: int, errors: list[str]) -> str | None:
+    if raw is None or not str(raw).strip():
+        errors.append(f"строка {row_no}: не указана смена")
+        return None
+    canon = _SHIFT_CANON.get(str(raw).strip().casefold())
+    if canon is None:
+        errors.append(f"строка {row_no}: неизвестная смена «{raw}» (допустимо «Дневная» или «Ночная»)")
+        return None
+    return canon
+
+
+def _normalize_camp(raw, row_no: int, errors: list[str]) -> str | None:
+    if raw is None or not str(raw).strip():
+        errors.append(f"строка {row_no}: не указан лагерь")
+        return None
+    canon = _CAMP_CANON.get(str(raw).strip().casefold())
+    if canon is None:
+        errors.append(
+            f"строка {row_no}: неизвестный лагерь «{raw}» (допустимо «{CAMP_PIONEER}» или «{CAMP_2700}»)"
+        )
+        return None
+    return canon
+
+
+def _parse_row_date(raw, row_no: int, column: str, errors: list[str]) -> date | None:
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        errors.append(f"строка {row_no}, колонка «{column}»: дата не указана")
+        return None
+    try:
+        return _parse_date(raw)
+    except (ValueError, TypeError):
+        errors.append(f"строка {row_no}, колонка «{column}»: не удалось распознать дату «{raw}»")
+        return None
+
+
 def _parse_wave_sheet(ws, employees: dict[str, Employee]) -> list[Person]:
-    people = []
+    people: list[Person] = []
+    errors: list[str] = []
     header_seen = False
-    for row in ws.iter_rows(values_only=True):
-        if row[0] == "№":
+    for row_no, row in enumerate(ws.iter_rows(values_only=True), start=1):
+        if row and _cell(row, 0) == "№":
             header_seen = True
             continue
-        if not header_seen or row[1] is None:
+        if not header_seen:
             continue
-        tabno = str(row[1]).strip()
+
+        tabno_raw = _cell(row, 1)
+        fio_raw = _cell(row, 2)
+        # Полностью пустая строка (разрыв в списке отдела кадров) — пропускаем
+        # молча, это не ошибка. Таб. № пуст, но что-то другое заполнено —
+        # это уже подозрительная строка, явная ошибка с номером строки.
+        if tabno_raw is None:
+            if fio_raw is None:
+                continue
+            errors.append(f"строка {row_no}: не указан таб. №")
+            continue
+        tabno = str(tabno_raw).strip()
+        if not tabno:
+            if fio_raw is None:
+                continue
+            errors.append(f"строка {row_no}: не указан таб. №")
+            continue
+
+        gender = _normalize_gender(_cell(row, 3), row_no, errors)
+        shift = _normalize_shift(_cell(row, 6), row_no, errors)
+        camp = _normalize_camp(_cell(row, 7), row_no, errors)
+        check_in = _parse_row_date(_cell(row, 8), row_no, "Дата заезда", errors)
+        check_out = _parse_row_date(_cell(row, 9), row_no, "Дата выезда", errors)
+        if check_in is not None and check_out is not None and check_out < check_in:
+            errors.append(
+                f"строка {row_no}: дата выезда ({check_out.strftime('%d.%m.%Y')}) раньше даты заезда "
+                f"({check_in.strftime('%d.%m.%Y')})"
+            )
+
+        if gender is None or shift is None or camp is None or check_in is None or check_out is None:
+            continue
+
         people.append(
             Person(
                 tabno=tabno,
-                fio=row[2],
-                gender=row[3],
-                department=row[4],
-                position=row[5],
-                shift=row[6],
-                camp=row[7],
-                check_in=_parse_date(row[8]),
-                check_out=_parse_date(row[9]),
+                fio=fio_raw,
+                gender=gender,
+                department=_cell(row, 4),
+                position=_cell(row, 5),
+                shift=shift,
+                camp=camp,
+                check_in=check_in,
+                check_out=check_out,
                 is_new=tabno not in employees,
             )
         )
+
+    if errors:
+        raise WaveValidationError(errors)
     return people
 
 

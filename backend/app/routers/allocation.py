@@ -82,17 +82,25 @@ async def upload_shift_wave(
                     "Откройте его в Excel, сохраните как .xlsx и загрузите снова")
 
     errors: list[str] = []
+    # Названия листов ищем без учёта регистра и пробелов по краям — отдел
+    # кадров иногда сохраняет "заезд " или "ЗАЕЗД". actual_names хранит
+    # настоящее имя листа в книге для канонического ярлыка "Заезд"/"Выезд".
+    sheet_lookup = {s.strip().casefold(): s for s in wb.sheetnames}
+    actual_names: dict[str, str] = {}
     for sheet_name in ("Заезд", "Выезд"):
-        if sheet_name not in wb.sheetnames:
+        actual = sheet_lookup.get(sheet_name.casefold())
+        if actual is None:
             errors.append(f"В файле нет листа «{sheet_name}». Найдены листы: "
                           + (", ".join(f"«{n}»" for n in wb.sheetnames) or "нет"))
+        else:
+            actual_names[sheet_name] = actual
     if errors:
         return JSONResponse(status_code=400, content={"errors": errors})
 
     state = load_state_from_db(db)
 
     def parse_sheet(name: str) -> list[alloc.Person]:
-        ws = wb[name]
+        ws = wb[actual_names[name]]
         header = next((row for row in ws.iter_rows(values_only=True) if row and row[0] == "№"), None)
         if header is None:
             errors.append(f"На листе «{name}» не найдена строка заголовка: в первой колонке должна быть ячейка «№»")
@@ -108,7 +116,11 @@ async def upload_shift_wave(
             return []
         try:
             people = alloc._parse_wave_sheet(ws, state.employees)
-        except Exception:  # noqa: BLE001 — нечитаемая дата, неполная строка и т. п.
+        except alloc.WaveValidationError as e:
+            # Все построчные ошибки листа сразу, не только первая.
+            errors.extend(f"Лист «{name}», {msg}" for msg in e.errors)
+            return []
+        except Exception:  # noqa: BLE001 — неожиданная ошибка разбора (битый файл и т. п.)
             errors.append(f"Лист «{name}»: не удалось прочитать строки списка. Проверьте, что даты записаны "
                           "как ДД.ММ.ГГГГ и во всех строках заполнены колонки до «Дата выезда»")
             return []
