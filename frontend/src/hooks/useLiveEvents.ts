@@ -50,7 +50,7 @@ export function useLiveEvents(onEvent: (type: LiveEventType, data: unknown) => v
 
     if (es) {
       const live = es
-      live.onopen = () => setStatus('online')
+      live.onopen = () => { setStatus('online'); setUpdatedAt(new Date()) }
       live.onerror = () => {
         // Бэкенд ответил не 2xx/не event-stream (например, эндпоинт ещё не реализован) — браузер
         // закрывает соединение и не переподключается сам; в остальных случаях EventSource повторяет
